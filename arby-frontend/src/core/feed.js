@@ -32,12 +32,14 @@ async function get(path, params, fetcher) {
   const body = await response.json().catch(() => null)
   if (!response.ok) {
     if (body?.error_code === 'OUT_OF_USAGE_CREDITS')
-      throw new FeedError("You've used this month's free price checks.")
+      throw new FeedError("You've used all this month's price checks.")
+    if (path.startsWith('/historical/') && (response.status === 401 || response.status === 403))
+      throw new FeedError('Past prices need a paid Odds API plan, and this key is not on one.')
     if (response.status === 401) throw new FeedError("That odds key isn't working. Check it in Settings.")
     if (response.status === 429) throw new FeedError('Too many checks at once. Wait a minute and try again.')
     throw new FeedError(`The price feed had a problem (${response.status}). Try again shortly.`)
   }
-  if (!Array.isArray(body)) throw new FeedError('The price feed sent something unexpected. Try again shortly.')
+  if (!Array.isArray(body?.data ?? body)) throw new FeedError('The price feed sent something unexpected. Try again shortly.')
   const left = response.headers.get('x-requests-remaining')
   return { body, creditsLeft: left == null ? null : Number(left) }
 }
@@ -92,19 +94,17 @@ export async function checkKey(key, fetcher = fetch) {
   await get('/sports/', { apiKey: key }, fetcher)
 }
 
+const oddsParams = (key) => ({
+  apiKey: key,
+  bookmakers: Object.keys(BOOKMAKERS).join(),
+  markets: 'h2h',
+  oddsFormat: 'decimal',
+  includeBetLimits: 'true',
+})
+
 async function odds(key, league, extra, fetcher) {
-  const { body, creditsLeft } = await get(
-    `/sports/${league}/odds/`,
-    {
-      apiKey: key,
-      bookmakers: Object.keys(BOOKMAKERS).join(),
-      markets: 'h2h',
-      oddsFormat: 'decimal',
-      includeBetLimits: 'true',
-      ...extra,
-    },
-    fetcher,
-  )
+  const params = { ...oddsParams(key), ...extra }
+  const { body, creditsLeft } = await get(`/sports/${league}/odds/`, params, fetcher)
   return { events: body.map(parseEvent).filter(Boolean), creditsLeft }
 }
 
@@ -129,4 +129,20 @@ export async function fetchPrices({ key, leagues, now = Date.now(), fetcher = fe
 export async function fetchEvent({ key, event, fetcher = fetch }) {
   const { events, creditsLeft } = await odds(key, event.sport, { eventIds: event.id }, fetcher)
   return { event: events.find((e) => e.id === event.id) ?? null, creditsLeft }
+}
+
+// Prices as they were at a past time. Ten credits, and paid plans only.
+export async function fetchPast({ key, league, at, fetcher = fetch }) {
+  const params = {
+    ...oddsParams(key),
+    date: isoSeconds(at),
+    commenceTimeFrom: isoSeconds(at),
+    commenceTimeTo: isoSeconds(at + LOOKAHEAD_MS),
+  }
+  const { body, creditsLeft } = await get(`/historical/sports/${league}/odds/`, params, fetcher)
+  return {
+    at: Date.parse(body.timestamp) || at,
+    events: (body.data ?? []).map(parseEvent).filter(Boolean),
+    creditsLeft,
+  }
 }

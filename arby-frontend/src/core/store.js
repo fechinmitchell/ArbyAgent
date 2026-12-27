@@ -2,7 +2,7 @@ import { EXCHANGES } from './arb.js'
 import { LEAGUES } from './feed.js'
 
 const STORAGE_KEY = 'arby-agent'
-const GAME_LENGTH_MS = 3 * 3600_000
+export const GAME_LENGTH_MS = 3 * 3600_000
 export const PRACTICE_GAME_MS = 20_000
 
 const emptyBook = () => ({ bets: [], spotted: [], gone: 0 })

@@ -55,7 +55,7 @@ main > * { flex: none; }
 main > [aria-live]:empty { display: none; }
 nav {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 6px 12px max(8px, env(safe-area-inset-bottom));
   border-top: 1px solid #ffffff2e;
 }
@@ -74,7 +74,7 @@ button {
 }
 button:disabled { opacity: 0.6; cursor: default; }
 :focus-visible { outline: 3px solid #ff6f59; outline-offset: 2px; }
-nav button { color: #c4dcd5; }
+nav button { color: #c4dcd5; padding-inline: 4px; font-size: 15px; }
 nav button[aria-current] { color: var(--on-ground); background: #ffffff1f; }
 .go { background: var(--go); color: var(--on-go); }
 .quiet { border: 1px solid var(--line); }
@@ -174,3 +174,9 @@ input {
 .switch [aria-pressed='true'], .chips [aria-pressed='true'] { background: var(--go); color: var(--on-go); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); font-weight: 500; }
+
+.on-ground button { border-color: #ffffff52; }
+.on-ground [aria-pressed='true'] { background: var(--soft); color: #00312a; }
+.hero .chips + .chips { margin-top: -4px; }
+.hero h2.small { font-size: 28px; }
+progress { width: 100%; height: 10px; accent-color: var(--soft); }

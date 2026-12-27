@@ -133,7 +133,7 @@ describe('feed', () => {
 
   it('explains feed failures in plain words', async () => {
     await expect(ask(reply({}, 401))).rejects.toThrow("isn't working")
-    await expect(ask(reply({ error_code: 'OUT_OF_USAGE_CREDITS' }, 401))).rejects.toThrow('used this month')
+    await expect(ask(reply({ error_code: 'OUT_OF_USAGE_CREDITS' }, 401))).rejects.toThrow('used all this month')
     await expect(ask(async () => { throw new TypeError('x') })).rejects.toThrow("Couldn't reach")
   })
 

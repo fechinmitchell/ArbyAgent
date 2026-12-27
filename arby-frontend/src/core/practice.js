@@ -46,6 +46,25 @@ function toEvent(game, index, round, now, later = false) {
   }
 }
 
+// A made-up week for showing how the simulation screen works.
+export function practiceWeek(now) {
+  const hour = 60 * MINUTE
+  const arbs = { 7: 0, 5: 1, 4: 2, 2: 0 }
+  return [7, 6, 5, 4, 3, 2, 1].flatMap((daysAgo) => {
+    const at = now - daysAgo * 24 * hour
+    const pick = daysAgo in arbs ? [arbs[daysAgo], 3] : [3]
+    const snapshot = (later) =>
+      pick.map((index) => ({
+        ...toEvent(GAMES[index], index, `day${daysAgo}`, at + (later ? hour : 0), later),
+        start: at + 4 * hour,
+      }))
+    return [
+      { at, events: snapshot(false) },
+      { at: at + hour, events: snapshot(true) },
+    ]
+  })
+}
+
 export const practicePrices = (round, now) =>
   GAMES.map((game, index) => toEvent(game, index, round, now))
 
