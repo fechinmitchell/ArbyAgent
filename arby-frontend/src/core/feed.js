@@ -1,3 +1,4 @@
+import { isLeaked } from './leaked.js'
 import { feedMarket, gameOf, outcomesOf } from './market.js'
 
 // Prices from The Odds API (https://the-odds-api.com). It is called straight
@@ -193,6 +194,7 @@ export const parseHandicaps = (raw) => parseLines(raw, 'spreads')
 const parseAll = (body) => body.flatMap((raw) => [...parseResult(raw), ...parseTotals(raw), ...parseHandicaps(raw)])
 
 export async function checkKey(key, fetcher = fetch) {
+  if (await isLeaked(key)) throw new FeedError('That is the old key that anyone can see on GitHub. Get a new one and use that.')
   await get('/sports/', { apiKey: key }, fetcher)
 }
 

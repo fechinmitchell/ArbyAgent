@@ -36,7 +36,7 @@ describe('price history file', () => {
 })
 
 describe('automatic checks', () => {
-  const env = { ODDS_API_KEY: 'odds', CRON_SECRET: 'cron' }
+  const env = { ODDS_API_KEY: 'odds', CRON_SECRET: 'cron-secret-of-enough-length' }
   const request = (secret, query = '') =>
     new Request(`https://x.test/api${query}`, { headers: secret ? { authorization: `Bearer ${secret}` } : {} })
   const fakeStore = () => {
@@ -55,17 +55,17 @@ describe('automatic checks', () => {
     const store = fakeStore()
     let calls = 0
     const fetcher = async () => (calls++, feed())
-    expect((await runCheck(request('cron'), { env: {}, store, fetcher })).status).toBe(404)
+    expect((await runCheck(request('cron-secret-of-enough-length'), { env: {}, store, fetcher })).status).toBe(404)
     expect((await runCheck(request('wrong'), { env, store, fetcher })).status).toBe(401)
     expect((await runCheck(request(), { env, store, fetcher })).status).toBe(401)
-    expect((await readChecks(request('cron'), { env, store })).status).toBe(401)
+    expect((await readChecks(request('cron-secret-of-enough-length'), { env, store })).status).toBe(401)
     expect(calls).toBe(0)
     expect(store.files.size).toBe(0)
   })
 
   it('saves a check that the app then picks up once', async () => {
     const store = fakeStore()
-    expect((await runCheck(request('cron'), { env, store, fetcher: feed, now: NOW })).status).toBe(200)
+    expect((await runCheck(request('cron-secret-of-enough-length'), { env, store, fetcher: feed, now: NOW })).status).toBe(200)
     const fetcher = (url, { headers }) =>
       readChecks(new Request(new URL(url, 'https://x.test/'), { headers }), { env, store })
     const ask = (have, key = 'odds') => fetchNewChecks({ key, have, since: 0, fetcher })
@@ -77,7 +77,7 @@ describe('automatic checks', () => {
   it('saves nothing when the feed fails, and only reads its own files', async () => {
     const store = fakeStore()
     const down = async () => new Response('{}', { status: 500 })
-    expect((await runCheck(request('cron'), { env, store, fetcher: down })).status).toBe(502)
+    expect((await runCheck(request('cron-secret-of-enough-length'), { env, store, fetcher: down })).status).toBe(502)
     expect(store.files.size).toBe(0)
     expect((await readChecks(request('odds', '?at=../secret'), { env, store })).status).toBe(404)
   })
