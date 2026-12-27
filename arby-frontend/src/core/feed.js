@@ -18,6 +18,8 @@ export const LEAGUES = {
   basketball_nba: 'NBA',
 }
 
+export const DEFAULT_LEAGUES = Object.keys(LEAGUES).slice(0, 3)
+
 export class FeedError extends Error {}
 
 const isoSeconds = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z')

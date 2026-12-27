@@ -1,5 +1,5 @@
 import { EXCHANGES } from './arb.js'
-import { LEAGUES } from './feed.js'
+import { DEFAULT_LEAGUES } from './feed.js'
 
 const STORAGE_KEY = 'arby-agent'
 export const GAME_LENGTH_MS = 3 * 3600_000
@@ -14,8 +14,9 @@ export const defaults = () => ({
   startingMoney: 1000,
   minStake: 200,
   commissions: Object.fromEntries(Object.entries(EXCHANGES).map(([k, x]) => [k, x.commission])),
-  leagues: Object.keys(LEAGUES).slice(0, 3),
+  leagues: DEFAULT_LEAGUES,
   sim: { money: 1000, perBet: 1000, betsPerDay: 5 },
+  accounts: [],
   round: 0,
   books: { practice: emptyBook(), real: emptyBook() },
 })

@@ -34,6 +34,24 @@ It starts at €10 in total, €10 a bet and 5 bets a day. Change these on the s
 It can't show whether both bets would have been accepted. The nearest it gets is saying whether each arb was still
 there at the next check.
 
+## Price history
+
+Every real check is saved on the device with all its prices, for 180 days. **My checks** can download it as a CSV
+file and load one back in. The Odds API's terms allow keeping the data but not republishing it, so don't commit these
+files to this public repository.
+
+### Automatic checks
+
+These are off until the Vercel project has all three of these. Then redeploy.
+
+1. **Storage > Create > Blob**, with private access, connected to this project.
+2. An environment variable `ODDS_API_KEY`, the same key as in the app's Settings.
+3. An environment variable `CRON_SECRET`, any long random password.
+
+They check three leagues (Premier League, Champions League, La Liga) at about 12:00, 13:00, 18:00 and 19:00 UTC, which
+uses up to 372 of the 500 free credits a month. Pairs an hour apart show whether an arb was still there. The app picks
+them up when you open Simulate.
+
 ## Develop
 
 ```
@@ -53,6 +71,8 @@ npm run build
 | `arby-frontend/src/core/simulate.js` | Replays saved prices for the Simulate tab |
 | `arby-frontend/src/core/history.js` | Downloads past prices and works out the cost |
 | `arby-frontend/src/core/records.js` | Saves price checks on the device |
+| `arby-frontend/src/core/csv.js` | Turns saved prices into a CSV file and back |
+| `arby-frontend/api/`, `arby-frontend/server/` | Automatic checks, run by Vercel |
 | `arby-frontend/src/views/` | The screens |
 
 ## How it decides
