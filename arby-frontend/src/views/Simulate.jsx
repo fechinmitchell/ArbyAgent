@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fromCsv, toCsv } from '../core/csv.js'
-import { checkCost, chooseLeagues, fetchPrices } from '../core/feed.js'
+import { everyJob } from '../core/coverage.js'
+import { busiestLeagues, DEFAULT_LEAGUES } from '../core/feed.js'
 import { downloadPast, pastCost } from '../core/history.js'
 import { marketName } from '../core/market.js'
 import { practiceWeek } from '../core/practice.js'
@@ -66,6 +67,82 @@ function Nothing({ closest }) {
   )
 }
 
+function Kinds({ kinds }) {
+  const differ = kinds.some((k) => k.differ > 0)
+  return (
+    <article className="slip">
+      <h2>Where the arbs are</h2>
+      <ul className="legs">
+        {kinds.map(({ name, games, arbs, best, differ: other }) => (
+          <li key={name}>
+            <div>
+              <strong>{name}</strong>
+              <span>
+                {count(games, 'game')} compared
+                {other > 0 && `, ${other} with different rules`}
+              </span>
+            </div>
+            <div className="amount">
+              <strong>{count(arbs, 'arb')}</strong>
+              {arbs > 0 && <span>best {percent(best)}</span>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {differ && (
+        <p className="muted">
+          "Different rules" looked like arbs, but the sites may settle them differently, for example if a tennis player
+          retires. One bet could lose while the other is refunded, so they aren't counted.
+        </p>
+      )}
+    </article>
+  )
+}
+
+// Checks every sport in one go, after saying what it costs.
+function Everything({ oddsKey, creditsLeft, busy, onRun }) {
+  const [jobs, setJobs] = useState(null)
+  const [status, setStatus] = useState(null)
+  async function look() {
+    setStatus('Looking up what is on…')
+    try {
+      setJobs((await everyJob({ key: oddsKey })).jobs)
+      setStatus(null)
+    } catch (error) {
+      setStatus(error.message)
+    }
+  }
+  if (!jobs)
+    return (
+      <button className="quiet on-ground" disabled={busy || status?.endsWith('…')} onClick={look}>
+        {status ?? 'Check every sport at once'}
+      </button>
+    )
+  const winners = jobs.filter((job) => job.market === 'h2h')
+  const option = (label, list) => (
+    <button
+      className="quiet on-ground"
+      disabled={busy || !list.length || (creditsLeft != null && creditsLeft < list.length)}
+      onClick={() => {
+        setJobs(null)
+        onRun(list)
+      }}
+    >
+      {label}: up to {count(list.length, 'credit')}
+    </button>
+  )
+  return (
+    <>
+      <p className="aside">
+        {count(winners.length, 'league')} with games in the next 3 days
+        {creditsLeft != null && `. You have ${count(creditsLeft, 'credit')} left`}
+      </p>
+      {option('Who wins', winners)}
+      {option('Every kind of bet', jobs)}
+    </>
+  )
+}
+
 function Results({ result, now, example, using, onUsing, children }) {
   const [plan, setPlan] = useState('realistic')
   const { bets, staked, moved, unknown } = result[plan]
@@ -112,6 +189,7 @@ function Results({ result, now, example, using, onUsing, children }) {
         )}
       </article>
       {children}
+      {!example && result.kinds.length > 0 && <Kinds kinds={result.kinds} />}
       <p className="mode">
         {example
           ? 'This shows how the screen works. It says nothing about whether Arby makes money.'
@@ -144,7 +222,7 @@ function Results({ result, now, example, using, onUsing, children }) {
   )
 }
 
-export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
+export default function Simulate({ state, now, onCheck, onSim, onCredits, onAddKey }) {
   const [source, setSource] = useState('today')
   const [using, setUsing] = useState('exchanges')
   const [days, setDays] = useState(7)
@@ -196,12 +274,11 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
   )
   const busy = progress != null
 
-  async function checkNow() {
+  async function checkNow(jobs) {
     setError(null)
     setProgress(0)
     try {
-      const prices = await fetchPrices({ key: oddsKey, leagues: await chooseLeagues(state), goals: state.goals })
-      onCredits(prices.creditsLeft)
+      const prices = await onCheck(jobs)
       setChecks(await addChecks([{ at: Date.now(), events: prices.events }]))
       if (prices.leaguesFailed) setError(`${count(prices.leaguesFailed, 'league')} couldn't be checked this time.`)
     } catch (e) {
@@ -233,7 +310,7 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
     setProgress(0)
     try {
       const got = await downloadPast({
-        key: oddsKey, leagues: await chooseLeagues(state), days, now: Date.now(), onProgress: setProgress, signal: control.signal,
+        key: oddsKey, leagues: state.autoLeagues ? await busiestLeagues({ key: oddsKey }) : leagues, days, now: Date.now(), onProgress: setProgress, signal: control.signal,
       })
       onCredits(got.creditsLeft)
       if (got.snapshots.length) {
@@ -250,7 +327,7 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
   }
 
   const ready = oddsKey && (state.autoLeagues || leagues.length > 0)
-  const cost = pastCost(days, checkCost({ ...state, goals: false }), now)
+  const cost = pastCost(days, state.autoLeagues ? DEFAULT_LEAGUES.length : leagues.length, now)
   const intro = {
     today: "What you'd have made today. Each check takes real prices as they are now and adds them to the day.",
     checks: 'Your free price history. Every check is saved with all its prices, and replayed here as one run.',
@@ -287,9 +364,12 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
           </button>
         )}
         {source === 'today' && ready && (
-          <button className="go" disabled={busy} onClick={checkNow}>
-            {busy ? 'Checking prices…' : 'Check prices now'}
-          </button>
+          <>
+            <button className="go" disabled={busy} onClick={() => checkNow()}>
+              {busy ? 'Checking prices…' : 'Check prices now'}
+            </button>
+            <Everything {...{ oddsKey, busy }} creditsLeft={state.creditsLeft} onRun={checkNow} />
+          </>
         )}
         {source === 'checks' && (
           <>

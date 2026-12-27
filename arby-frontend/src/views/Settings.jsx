@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { EXCHANGES } from '../core/arb.js'
-import { AUTO_LEAGUES, checkCost, checkKey, LEAGUES } from '../core/feed.js'
+import { checkCost, JOBS_PER_CHECK, leaguesInSeason } from '../core/coverage.js'
+import { checkKey, LEAGUES } from '../core/feed.js'
+import { sportName } from '../core/rules.js'
 import { resetBook } from '../core/store.js'
 import { euro } from '../format.js'
 import Accounts from './Accounts.jsx'
@@ -63,6 +65,37 @@ function Switch({ label, options, value, onPick }) {
       ))}
     </div>
   )
+}
+
+const KNOWN = Object.entries(LEAGUES).map(([id, name]) => ({ id, name, sport: sportName(id) }))
+
+function LeaguePicker({ oddsKey, picked, onToggle }) {
+  const [season, setSeason] = useState([])
+  useEffect(() => {
+    let open = true
+    if (oddsKey) leaguesInSeason({ key: oddsKey }).then((r) => open && setSeason(r.leagues)).catch(() => {})
+    return () => {
+      open = false
+    }
+  }, [oddsKey])
+  // What's in season, plus anything already picked so that it can be turned off.
+  const shown = season.length ? season : KNOWN
+  const missing = picked
+    .filter((id) => !shown.some((l) => l.id === id))
+    .map((id) => ({ id, name: LEAGUES[id] ?? id, sport: sportName(id) }))
+  const groups = Map.groupBy([...shown, ...missing], (league) => league.sport)
+  return [...groups].map(([sport, leagues]) => (
+    <div className="group" key={sport}>
+      <h3>{sport}</h3>
+      <div className="chips">
+        {leagues.map(({ id, name }) => (
+          <button key={id} aria-pressed={picked.includes(id)} onClick={() => onToggle(id)}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  ))
 }
 
 function More({ title, children }) {
@@ -135,27 +168,24 @@ export default function Settings({ state, change, onPatch }) {
           />
           {state.autoLeagues ? (
             <p className="muted">
-              Arby checks the {AUTO_LEAGUES} busiest of {Object.keys(LEAGUES).length} leagues each time.
+              Arby takes turns through every sport and kind of bet, {JOBS_PER_CHECK} at a time, starting with whatever it
+              checked longest ago. Automatic checks always work this way.
             </p>
           ) : (
-            <div className="chips">
-              {Object.entries(LEAGUES).map(([id, name]) => (
-                <button key={id} aria-pressed={state.leagues.includes(id)} onClick={() => toggle(id)}>
-                  {name}
-                </button>
-              ))}
-            </div>
+            <>
+              <Switch
+                label="Kinds of bet"
+                options={[[false, 'Who wins'], [true, 'Every kind']]}
+                value={state.allKinds}
+                onPick={(allKinds) => change({ allKinds })}
+              />
+              <p className="muted">
+                Every kind adds over/unders and handicaps where the sites settle them the same way. A check now uses up
+                to {checkCost(state)} {checkCost(state) === 1 ? 'credit' : 'credits'}.
+              </p>
+              <LeaguePicker oddsKey={state.oddsKey} picked={state.leagues} onToggle={toggle} />
+            </>
           )}
-          <Switch
-            label="Kinds of bet"
-            options={[[false, 'Who wins'], [true, 'Goals too']]}
-            value={state.goals}
-            onPick={(goals) => change({ goals })}
-          />
-          <p className="muted">
-            Goals adds over/under bets and doubles the cost. A check now uses up to {checkCost(state)}{' '}
-            {checkCost(state) === 1 ? 'credit' : 'credits'}. Automatic checks always use the busiest leagues, without goals.
-          </p>
         </More>
       )}
 

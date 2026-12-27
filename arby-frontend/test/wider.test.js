@@ -6,7 +6,7 @@ import { runCheck } from '../server/auto.js'
 import { push as realPush } from '../server/push.js'
 import { findArbs, worstProfit } from '../src/core/arb.js'
 import { fromCsv, toCsv } from '../src/core/csv.js'
-import { busiestLeagues, checkCost, fetchEvent, fetchPrices, parseTotals } from '../src/core/feed.js'
+import { busiestLeagues, fetchEvent, fetchPrices, parseHandicaps, parseResult, parseTotals } from '../src/core/feed.js'
 import { marketName } from '../src/core/market.js'
 import { practiceWeek } from '../src/core/practice.js'
 import { simulate } from '../src/core/simulate.js'
@@ -95,16 +95,6 @@ describe('over/under goals', () => {
     expect(event.id).toBe('g1:2.5')
     expect(asked.get('eventIds')).toBe('g1')
     expect(asked.get('markets')).toBe('totals')
-  })
-
-  it('is only paid for when turned on', async () => {
-    const asked = []
-    const fetcher = async (url) => (asked.push(new URL(url).searchParams.get('markets')), Response.json([]))
-    await fetchPrices({ key: 'k', leagues: ['soccer_epl'], now: NOW, fetcher })
-    await fetchPrices({ key: 'k', leagues: ['soccer_epl'], goals: true, now: NOW, fetcher })
-    expect(asked).toEqual(['h2h', 'h2h,totals'])
-    expect(checkCost(defaults())).toBe(3)
-    expect(checkCost({ ...defaults(), goals: true })).toBe(6)
   })
 })
 
@@ -216,15 +206,16 @@ describe('phone alerts', () => {
     expect((await call('POST', { ...phone, hello: true }, tools)).status).toBe(502)
   })
 
-  it('look at the same leagues again an hour later, then choose afresh', async () => {
+  it('come from checks that repeat an hour later, then move on', async () => {
     const store = fakeStore()
     const push = fakePush()
-    await cron({ store, push, ...feedWith({ soccer_epl: [1] }) })
-    const later = feedWith({ soccer_epl: [10], soccer_spl: [10, 11] })
-    await cron({ store, push, ...later }, NOW + HOUR)
-    expect(later.paid).toEqual(['soccer_epl'])
-    await cron({ store, push, ...later }, NOW + 6 * HOUR)
-    expect(later.paid.slice(1).sort()).toEqual(['soccer_epl', 'soccer_spl'])
+    const feed = feedWith({ soccer_epl: [1, 30], tennis_atp_dubai: [1, 30], icehockey_nhl: [30], soccer_spl: [30] })
+    for (const at of [0, 1, 6, 7]) await cron({ store, push, ...feed }, NOW + at * HOUR)
+    const firstPair = ['icehockey_nhl', 'soccer_epl', 'tennis_atp_dubai']
+    expect(feed.paid.slice(0, 3).sort()).toEqual(firstPair)
+    expect(feed.paid.slice(3, 6).sort()).toEqual(firstPair)
+    expect(feed.paid.slice(6)).toContain('soccer_spl')
+    expect(feed.paid.slice(6)).not.toContain('tennis_atp_dubai')
   })
 
   it('can be encrypted and signed the way phones need', () => {

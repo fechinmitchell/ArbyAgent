@@ -1,9 +1,10 @@
 import { EXCHANGES } from '../core/arb.js'
-import { checkCost } from '../core/feed.js'
+import { checkCost } from '../core/coverage.js'
 import { marketName } from '../core/market.js'
 import { clock, euro, percent, when } from '../format.js'
 import Leg from './Leg.jsx'
 
+const count = (n, one) => `${n.toLocaleString()} ${n === 1 ? one : `${one}s`}`
 const gameCount = (n) => `${n} ${n === 1 ? 'game' : 'games'}`
 
 function Slip({ arb, now, busy, onYes, onNo }) {
@@ -44,7 +45,7 @@ function Slip({ arb, now, busy, onYes, onNo }) {
   )
 }
 
-function Nothing({ found, money, now, minStake }) {
+function Nothing({ found, events, money, now, minStake }) {
   if (money.free < 2 * minStake && money.nextFree)
     return (
       <>
@@ -56,12 +57,14 @@ function Nothing({ found, money, now, minStake }) {
       </>
     )
   const { closest, compared, needMoreMoney, suspicious } = found
+  const names = [...new Set(events.map((e) => e.league))]
+  const leagues = names.length > 4 ? count(names.length, 'league') : names.join(', ')
   const cheapest = Math.min(...needMoreMoney.map((o) => o.budgetNeeded))
   return (
     <>
       <h2>Nothing worth betting on right now</h2>
       <p>
-        {compared ? `Compared ${gameCount(compared)} across the exchanges.` : 'No games to compare in the next 3 days.'}{' '}
+        {compared ? `Compared ${count(compared, 'bet')} in ${leagues}.` : 'Nothing to compare in the next 3 days.'}{' '}
         {closest && closest.margin <= 0 &&
           `The closest was ${closest.event.home} v ${closest.event.away}, which would lose ${percent(-closest.margin)}.`}
       </p>
@@ -106,7 +109,7 @@ export default function Finder(props) {
       {!current && (
         <section className="hero">
           {scan ? (
-            <Nothing {...{ found, money, now }} minStake={state.minStake} />
+            <Nothing {...{ found, money, now }} events={scan.events} minStake={state.minStake} />
           ) : (
             <>
               <h2>Same game, different prices</h2>
@@ -131,6 +134,7 @@ export default function Finder(props) {
               Uses up to {checkCost(state)} {checkCost(state) === 1 ? 'credit' : 'credits'}
               {state.creditsLeft != null && `, ${state.creditsLeft} left this month`}
               {scan && `. Last checked ${clock(scan.at)}`}
+              {state.autoLeagues && '. Each check moves on to different sports'}
             </p>
           )}
         </section>
