@@ -1,12 +1,15 @@
-import { get, list, put } from '@vercel/blob'
+import { del, get, list, put } from '@vercel/blob'
 
 const access = 'private'
 
 export const store = {
   save: (path, body) => put(path, body, { access, contentType: 'application/json' }),
 
+  replace: (path, body) => put(path, body, { access, contentType: 'application/json', allowOverwrite: true }),
+  remove: (path) => del(path),
+
   async read(path) {
-    const file = await get(path, { access })
+    const file = await get(path, { access, useCache: false })
     return file?.statusCode === 200 ? new Response(file.stream).text() : null
   },
 

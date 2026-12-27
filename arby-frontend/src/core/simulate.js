@@ -1,4 +1,5 @@
-import { findArbs, stillProfitable } from './arb.js'
+import { BOOKMAKERS, findArbs, stillProfitable } from './arb.js'
+import { gameOf } from './market.js'
 import { GAME_LENGTH_MS } from './store.js'
 
 // Prices further apart than this say nothing about whether a bet would have held.
@@ -30,17 +31,19 @@ const summary = (bets) => ({
 //              leaving out arbs that had gone by the next check
 //   best       the highest profit percentages, picked with hindsight, within
 //              the same money and daily limit
-export function simulate(snapshots, { money, perBet, betsPerDay, minStake, commissions }) {
+export function simulate(snapshots, { money, perBet, betsPerDay, minStake, commissions, using = 'exchanges' }) {
   const ordered = [...snapshots].sort((a, b) => a.at - b.at)
   const games = new Set()
   let closest = null
   let anyLay = false
+  let anyBookmaker = false
 
   const arbsAt = (i, events, budget) => {
-    const options = { now: ordered[i].at, minStake, commissions, budget }
+    const options = { now: ordered[i].at, minStake, commissions, budget, using }
     const found = findArbs(events, options)
     const bets = found.arbs.map((arb) => ({
       id: arb.event.id,
+      sport: arb.event.sport,
       home: arb.event.home,
       away: arb.event.away,
       at: options.now,
@@ -56,7 +59,8 @@ export function simulate(snapshots, { money, perBet, betsPerDay, minStake, commi
 
   const seen = ordered.map(({ events }, i) => {
     for (const event of events) {
-      games.add(event.id)
+      games.add(gameOf(event))
+      anyBookmaker ||= event.exchanges.some((x) => BOOKMAKERS[x.key])
       anyLay ||= event.exchanges.some((x) => Object.keys(x.lay).length > 0)
     }
     const found = arbsAt(i, events, perBet)
@@ -102,5 +106,6 @@ export function simulate(snapshots, { money, perBet, betsPerDay, minStake, commi
     to: ordered.at(-1)?.at ?? null,
     closest,
     anyLay,
+    anyBookmaker,
   }
 }

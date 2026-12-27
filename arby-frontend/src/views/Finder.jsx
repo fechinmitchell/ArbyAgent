@@ -1,4 +1,6 @@
 import { EXCHANGES } from '../core/arb.js'
+import { checkCost } from '../core/feed.js'
+import { marketName } from '../core/market.js'
 import { clock, euro, percent, when } from '../format.js'
 import Leg from './Leg.jsx'
 
@@ -14,6 +16,7 @@ function Slip({ arb, now, busy, onYes, onNo }) {
       <h2>
         {event.home} v {event.away}
       </h2>
+      {marketName(event) && <p>{marketName(event)}</p>}
       <p className="profit">
         <strong>+{euro(profit)}</strong>
         <span>whoever wins, after fees ({percent(margin)})</span>
@@ -76,7 +79,7 @@ function Nothing({ found, money, now, minStake }) {
 export default function Finder(props) {
   const { state, practice, money, now, scan, found, current, left, busy, notice } = props
   const needsKey = !practice && !state.oddsKey
-  const needsLeague = !practice && state.leagues.length === 0
+  const needsLeague = !practice && !state.autoLeagues && state.leagues.length === 0
   return (
     <>
       {practice && (
@@ -125,7 +128,7 @@ export default function Finder(props) {
           )}
           {!practice && !needsKey && (
             <p className="aside">
-              Uses up to {state.leagues.length} price {state.leagues.length === 1 ? 'check' : 'checks'}
+              Uses up to {checkCost(state)} {checkCost(state) === 1 ? 'credit' : 'credits'}
               {state.creditsLeft != null && `, ${state.creditsLeft} left this month`}
               {scan && `. Last checked ${clock(scan.at)}`}
             </p>

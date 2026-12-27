@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { findArbs, recheck } from './core/arb.js'
-import { fetchEvent, fetchPrices } from './core/feed.js'
+import { updateAlerts } from './core/alerts.js'
+import { chooseLeagues, fetchEvent, fetchPrices } from './core/feed.js'
 import { practicePrices, practiceRecheck } from './core/practice.js'
 import { addChecks } from './core/records.js'
 import { addGone, addSpotted, load, placeBet, save, wallet } from './core/store.js'
 import { euro } from './format.js'
-import Accounts from './views/Accounts.jsx'
 import Bets from './views/Bets.jsx'
 import Finder from './views/Finder.jsx'
 import Settings from './views/Settings.jsx'
 import Simulate from './views/Simulate.jsx'
 
-const TABS = { find: 'Find', simulate: 'Simulate', bets: 'Bets', accounts: 'Accounts', settings: 'Settings' }
+const TABS = { find: 'Find', simulate: 'Simulate', bets: 'Bets', settings: 'Settings' }
 
 const optionsFor = (state, now) => ({
   now,
@@ -42,6 +42,14 @@ export default function App() {
     return () => clearInterval(timer)
   }, [])
 
+  const { alerts, oddsKey, startingMoney, minStake, commissions } = state
+  useEffect(() => {
+    if (!alerts) return
+    updateAlerts({ oddsKey, startingMoney, minStake, commissions })
+      .then((still) => still || setState((s) => ({ ...s, alerts: false })))
+      .catch(() => {})
+  }, [alerts, oddsKey, startingMoney, minStake, commissions])
+
   const practice = state.mode === 'practice'
   const money = wallet(state, now)
 
@@ -71,7 +79,7 @@ export default function App() {
       const round = state.round + 1
       const result = practice
         ? { events: practicePrices(round, Date.now()), creditsLeft: state.creditsLeft, leaguesFailed: 0 }
-        : await fetchPrices({ key: state.oddsKey, leagues: state.leagues })
+        : await fetchPrices({ key: state.oddsKey, leagues: await chooseLeagues(state), goals: state.goals })
       if (mine !== session.current) return
       const at = Date.now()
       setNow(at)
@@ -182,18 +190,9 @@ export default function App() {
           />
         )}
         {tab === 'bets' && <Bets {...{ state, money, now, practice }} />}
-        {tab === 'accounts' && (
-          <Accounts
-            state={state}
-            onToggle={(id) =>
-              setState((s) => ({
-                ...s,
-                accounts: s.accounts.includes(id) ? s.accounts.filter((a) => a !== id) : [...s.accounts, id],
-              }))
-            }
-          />
+        {tab === 'settings' && (
+          <Settings {...{ state, change }} onPatch={(patch) => setState((s) => ({ ...s, ...patch }))} />
         )}
-        {tab === 'settings' && <Settings {...{ state, change }} />}
       </main>
 
       <nav aria-label="Main">

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fromCsv, toCsv } from '../core/csv.js'
-import { fetchPrices } from '../core/feed.js'
+import { checkCost, chooseLeagues, fetchPrices } from '../core/feed.js'
 import { downloadPast, pastCost } from '../core/history.js'
+import { marketName } from '../core/market.js'
 import { practiceWeek } from '../core/practice.js'
 import { addChecks, getChecks, getPast, KEEP_MS, savePast } from '../core/records.js'
 import { simulate } from '../core/simulate.js'
@@ -11,6 +12,7 @@ import { saveFile } from '../save-file.js'
 import Leg from './Leg.jsx'
 
 const SOURCES = { today: 'Today', checks: 'My checks', past: 'Past days', example: 'Example' }
+const USING = { exchanges: 'Exchanges only', bookmakers: 'With bookmakers' }
 const DAYS = [1, 3, 7, 14]
 const CHOICES = {
   money: { label: 'Money to start with', values: [1000, 5000, 10000, 50000], show: (v) => `€${v / 100}` },
@@ -64,11 +66,12 @@ function Nothing({ closest }) {
   )
 }
 
-function Results({ result, now, example, children }) {
+function Results({ result, now, example, using, onUsing, children }) {
   const [plan, setPlan] = useState('realistic')
   const { bets, staked, moved, unknown } = result[plan]
   return (
     <>
+      <Chips label="Sites to compare" options={Object.entries(USING)} value={using} onPick={onUsing} />
       <article className="slip">
         <p className="muted">
           {example ? 'Made-up prices, ' : 'Real prices, '}
@@ -85,6 +88,13 @@ function Results({ result, now, example, children }) {
             </button>
           ))}
         </div>
+        {using === 'bookmakers' && (
+          <p>
+            {result.anyBookmaker
+              ? 'These bets each use at least one bookmaker, such as Paddy Power. Bookmakers can limit or close accounts that do this, so it may not last.'
+              : 'There are no bookmaker prices in these checks. New checks include them.'}
+          </p>
+        )}
         <p className="muted">{PLANS[plan].about}</p>
         {result.all.bets.length === 0 ? (
           <Nothing closest={result.closest} />
@@ -114,6 +124,7 @@ function Results({ result, now, example, children }) {
               <strong>
                 {bet.home} v {bet.away}
               </strong>
+              {marketName(bet) && <span className="muted">{marketName(bet)}</span>}
               <span className="muted">{when(bet.at, now)}</span>
               <span className="muted">{NEXT[bet.next]}</span>
             </span>
@@ -135,6 +146,7 @@ function Results({ result, now, example, children }) {
 
 export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
   const [source, setSource] = useState('today')
+  const [using, setUsing] = useState('exchanges')
   const [days, setDays] = useState(7)
   const [checks, setChecks] = useState([])
   const [automatic, setAutomatic] = useState(false)
@@ -179,8 +191,8 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
   )
   const { sim, minStake, commissions, oddsKey, leagues } = state
   const result = useMemo(
-    () => (snapshots.length ? simulate(snapshots, { ...sim, minStake, commissions }) : null),
-    [snapshots, sim, minStake, commissions],
+    () => (snapshots.length ? simulate(snapshots, { ...sim, minStake, commissions, using }) : null),
+    [snapshots, sim, minStake, commissions, using],
   )
   const busy = progress != null
 
@@ -188,7 +200,7 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
     setError(null)
     setProgress(0)
     try {
-      const prices = await fetchPrices({ key: oddsKey, leagues })
+      const prices = await fetchPrices({ key: oddsKey, leagues: await chooseLeagues(state), goals: state.goals })
       onCredits(prices.creditsLeft)
       setChecks(await addChecks([{ at: Date.now(), events: prices.events }]))
       if (prices.leaguesFailed) setError(`${count(prices.leaguesFailed, 'league')} couldn't be checked this time.`)
@@ -221,7 +233,7 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
     setProgress(0)
     try {
       const got = await downloadPast({
-        key: oddsKey, leagues, days, now: Date.now(), onProgress: setProgress, signal: control.signal,
+        key: oddsKey, leagues: await chooseLeagues(state), days, now: Date.now(), onProgress: setProgress, signal: control.signal,
       })
       onCredits(got.creditsLeft)
       if (got.snapshots.length) {
@@ -237,8 +249,8 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
     }
   }
 
-  const ready = oddsKey && leagues.length > 0
-  const cost = pastCost(days, leagues, now)
+  const ready = oddsKey && (state.autoLeagues || leagues.length > 0)
+  const cost = pastCost(days, checkCost({ ...state, goals: false }), now)
   const intro = {
     today: "What you'd have made today. Each check takes real prices as they are now and adds them to the day.",
     checks: 'Your free price history. Every check is saved with all its prices, and replayed here as one run.',
@@ -331,8 +343,11 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
               {!past.complete && '. This run stopped early'}
             </p>
           )}
-          <Results {...{ result, now }} example={source === 'example'}>
-            <section className="limits">
+          <Results {...{ result, now }} example={source === 'example'} using={using} onUsing={setUsing}>
+            <details className="limits">
+              <summary>
+                €{sim.money / 100} in total, up to €{sim.perBet / 100} a bet, {sim.betsPerDay} a day. Change
+              </summary>
               {Object.entries(CHOICES).map(([id, { label, values, show }]) => (
                 <div key={id}>
                   <p>{label}</p>
@@ -344,7 +359,7 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
                   />
                 </div>
               ))}
-            </section>
+            </details>
           </Results>
         </>
       )}

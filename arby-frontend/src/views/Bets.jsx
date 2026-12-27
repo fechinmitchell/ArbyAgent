@@ -1,4 +1,5 @@
 import { isFinished } from '../core/store.js'
+import { marketName } from '../core/market.js'
 import { clock, euro, when } from '../format.js'
 import Leg from './Leg.jsx'
 
@@ -33,6 +34,7 @@ export default function Bets({ state, money, now, practice }) {
                 <strong>
                   {bet.home} v {bet.away}
                 </strong>
+                {marketName(bet) && <span className="muted">{marketName(bet)}</span>}
                 <span className="muted">
                   {done ? `Finished, placed ${when(bet.placedAt, now).toLowerCase()}` : practice ? 'Playing now, ends in a few seconds' : `Money back about ${when(bet.endsAt, now).toLowerCase()}`}
                 </span>

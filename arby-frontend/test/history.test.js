@@ -68,7 +68,7 @@ describe('automatic checks', () => {
     const fetcher = (url, { headers }) =>
       readChecks(new Request(new URL(url, 'https://x.test/'), { headers }), { env, store })
     const ask = (have, key = 'odds') => fetchNewChecks({ key, have, since: 0, fetcher })
-    expect(await ask([])).toEqual({ on: true, checks: [{ at: NOW, events: [] }] })
+    expect(await ask([])).toEqual({ on: true, checks: [{ at: NOW, leagues: [], events: [] }] })
     expect(await ask([NOW])).toEqual({ on: true, checks: [] })
     expect(await ask([], 'wrong')).toEqual({ on: false, checks: [] })
   })

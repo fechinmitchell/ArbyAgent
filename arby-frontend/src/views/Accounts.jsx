@@ -23,19 +23,15 @@ export default function Accounts({ state, onToggle }) {
   const have = Object.keys(SITES).filter((id) => state.accounts.includes(id)).length
   return (
     <>
-      <section className="hero">
-        <h2 className="small">Your exchange accounts</h2>
-        <p>
-          You need two for most arbs. You have {have} of {Object.keys(SITES).length}. There's no need to open any until
-          the simulation looks worth it.
-        </p>
-      </section>
+      <p className="muted">
+        You need two for most arbs, and you have {have}. There's no need to open any until the simulation looks worth it.
+      </p>
       {Object.entries(SITES).map(([id, { signUp, signIn, ireland }]) => {
         const has = state.accounts.includes(id)
         const { name } = EXCHANGES[id]
         return (
-          <section className="slip" key={id}>
-            <h2>{name}</h2>
+          <section className="account" key={id}>
+            <h3>{name}</h3>
             <p className="muted">
               {ireland} Takes about {percent(state.commissions[id])} of winnings.
             </p>
@@ -48,13 +44,10 @@ export default function Accounts({ state, onToggle }) {
           </section>
         )
       })}
-      <section className="slip">
-        <h2>Keeping it safe</h2>
-        <p>
-          Let your phone save each password, then Face ID signs you in. Arby never asks for your passwords. Open one
-          account at each site, in your own name.
-        </p>
-      </section>
+      <p className="muted">
+        Let your phone save each password, then Face ID signs you in. Arby never asks for your passwords. Open one
+        account at each site, in your own name.
+      </p>
     </>
   )
 }
