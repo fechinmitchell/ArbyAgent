@@ -11,12 +11,13 @@ It opens in practice mode with made-up teams and prices. For real prices, get a 
 [The Odds API](https://the-odds-api.com/) and paste it into Settings. The key and your bets are kept in your browser,
 and the key is sent only to The Odds API.
 
-To put it online: in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**. Every push to
-`master` then tests and publishes it. On an iPhone, open the page in Safari and choose **Share > Add to Home Screen**.
+Vercel publishes `master` at [arby-agent.vercel.app](https://arby-agent.vercel.app). On an iPhone, open it in Safari and
+choose **Share > Add to Home Screen**.
 
 ## Develop
 
 ```
+cd arby-frontend
 npm install
 npm run dev
 npm test
@@ -25,11 +26,11 @@ npm run build
 
 | Path | What it does |
 | --- | --- |
-| `src/core/arb.js` | Finds arbs, works out stakes, settles profit after commission |
-| `src/core/feed.js` | Reads exchange prices from The Odds API |
-| `src/core/practice.js` | Made-up prices for practice mode |
-| `src/core/store.js` | Pretend money and saved settings |
-| `src/views/` | The screens |
+| `arby-frontend/src/core/arb.js` | Finds arbs, works out stakes, settles profit after commission |
+| `arby-frontend/src/core/feed.js` | Reads exchange prices from The Odds API |
+| `arby-frontend/src/core/practice.js` | Made-up prices for practice mode |
+| `arby-frontend/src/core/store.js` | Pretend money and saved settings |
+| `arby-frontend/src/views/` | The screens |
 
 ## How it decides
 
