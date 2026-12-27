@@ -190,6 +190,7 @@ progress { width: 100%; height: 10px; accent-color: var(--soft); }
 .more summary::after { content: '+'; font-size: 24px; line-height: 1; color: var(--muted); }
 .more[open] summary::after { content: '\2212'; }
 .more > div { display: grid; gap: 12px; padding: 0 20px 20px; }
+.group { display: grid; gap: 8px; }
 .account { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
 h3 { margin: 0; font-size: 18px; }
 .limits p { font-size: 14px; color: var(--soft); margin-bottom: 6px; }

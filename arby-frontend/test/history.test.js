@@ -44,6 +44,7 @@ describe('automatic checks', () => {
     return {
       files,
       save: async (path, body) => files.set(path, body),
+      replace: async (path, body) => files.set(path, body),
       read: async (path) => files.get(path) ?? null,
       list: async (prefix) => [...files.keys()].filter((p) => p.startsWith(prefix)),
     }
@@ -68,7 +69,7 @@ describe('automatic checks', () => {
     const fetcher = (url, { headers }) =>
       readChecks(new Request(new URL(url, 'https://x.test/'), { headers }), { env, store })
     const ask = (have, key = 'odds') => fetchNewChecks({ key, have, since: 0, fetcher })
-    expect(await ask([])).toEqual({ on: true, checks: [{ at: NOW, leagues: [], events: [] }] })
+    expect(await ask([])).toEqual({ on: true, checks: [{ at: NOW, jobs: [], second: false, events: [] }] })
     expect(await ask([NOW])).toEqual({ on: true, checks: [] })
     expect(await ask([], 'wrong')).toEqual({ on: false, checks: [] })
   })

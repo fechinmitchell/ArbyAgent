@@ -16,9 +16,21 @@ choose **Share > Add to Home Screen**.
 
 ## What it checks
 
-By default each check covers the 3 busiest of 25 football and basketball leagues over the next 3 days. Looking up which
-are busiest is free, and the check then uses up to 3 credits. In **Settings > Games to check** you can pick the leagues
-yourself or add over/under goals, which doubles the cost.
+Every league in season at The Odds API, in football, basketball, American football, tennis, ice hockey, rugby, handball,
+MMA, boxing, Aussie rules, cricket, baseball and lacrosse. It looks at who wins and, where the sites settle them the
+same way, over/unders and handicaps. Tournament winners, politics and player bets are left out.
+
+One league and one kind of bet costs 1 credit, so a free key can't check everything every time. Each check takes the
+next 3 in turn, starting with whatever was checked longest ago. Looking up what is on is free. In **Simulate**,
+**Check every sport at once** shows what a full check would cost before running it. In **Settings > Games to check** you
+can pick leagues yourself.
+
+### When two sites settle a bet differently
+
+An arb needs both sites to pay out on the same results. `src/core/rules.js` lists which sites are known to agree for each
+sport, from Betfair's and Smarkets' own rules pages (read 27 December 2026). Matchbook's rules page couldn't be read, so
+it is only used where an unusual finish can't matter, such as football and basketball. Pairs that may settle differently,
+such as tennis at a bookmaker, or any cricket or baseball, never count as arbs. Simulate shows how many there were.
 
 Seven bookmakers (Paddy Power, BoyleSports, Ladbrokes, William Hill, Betway, Unibet and 888sport) are read in the same
 request, because The Odds API charges the same for up to ten sites. They are used in the Simulate tab only, under
@@ -59,8 +71,9 @@ These are off until the Vercel project has all three of these. Then redeploy.
 2. An environment variable `ODDS_API_KEY`, the same key as in the app's Settings.
 3. An environment variable `CRON_SECRET`, any long random password.
 
-They check the 3 busiest leagues at about 12:00, 13:00, 18:00 and 19:00 UTC, which
-uses up to 372 of the 500 free credits a month. Pairs an hour apart look at the same leagues, to show whether an arb was still there. The app picks
+They take the same turns, 3 credits a time, at about 12:00, 13:00, 18:00 and 19:00 UTC, which
+uses up to 372 of the 500 free credits a month. On a bigger Odds API plan they check more by themselves,
+up to three quarters of the plan's credits a month. Pairs an hour apart look at the same leagues, to show whether an arb was still there. The app picks
 them up when you open Simulate.
 
 ### Phone alerts
@@ -84,7 +97,9 @@ npm run build
 | --- | --- |
 | `arby-frontend/src/core/arb.js` | Finds arbs, works out stakes, settles profit after commission |
 | `arby-frontend/src/core/feed.js` | Reads exchange prices from The Odds API |
-| `arby-frontend/src/core/market.js` | Tells match results and over/under bets apart |
+| `arby-frontend/src/core/market.js` | The kinds of bet, and what to call them |
+| `arby-frontend/src/core/rules.js` | Which sites settle each sport the same way |
+| `arby-frontend/src/core/coverage.js` | What there is to check, and whose turn it is |
 | `arby-frontend/src/core/practice.js` | Made-up prices for practice mode |
 | `arby-frontend/src/core/store.js` | Pretend money and saved settings |
 | `arby-frontend/src/core/simulate.js` | Replays saved prices for the Simulate tab |
@@ -103,7 +118,7 @@ npm run build
 - Left out: started games, prices over three minutes old, football without a draw price, and margins over 10%,
   which are nearly always wrong prices.
 - Over/under lines that can tie, such as 3 goals, are left out because the stakes come back.
-- Only football and basketball. Exchanges can settle tennis retirements, hockey overtime and NFL ties differently.
+- Prices with a draw are never mixed with prices without one.
 
 ## What it assumes
 

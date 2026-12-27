@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { bestForEvent, findArbs, profitByOutcome, recheck, totalRisk } from '../src/core/arb.js'
-import { fetchPrices, parseEvent } from '../src/core/feed.js'
+import { fetchPrices, parseResult } from '../src/core/feed.js'
 import { practicePrices, practiceRecheck } from '../src/core/practice.js'
 import { addSpotted, defaults, load, placeBet, PRACTICE_GAME_MS, wallet } from '../src/core/store.js'
 
@@ -112,7 +112,7 @@ describe('feed', () => {
   const raw = JSON.parse(readFileSync(new URL('./fixtures/odds-2024-10-06.json', import.meta.url)))
 
   it('reads real saved data, including lay prices', () => {
-    const events = raw.map(parseEvent).filter(Boolean)
+    const events = raw.flatMap(parseResult)
     expect(events.length).toBeGreaterThan(0)
     expect(events.some((e) => e.exchanges.some((x) => Object.keys(x.lay).length))).toBe(true)
     for (const e of events) expect(bestForEvent(e, options)?.margin ?? 0).toBeLessThan(0.1)
@@ -124,12 +124,12 @@ describe('feed', () => {
       id: '1', sport_key: 'soccer_epl', home_team: 'A', away_team: 'B', commence_time: '2027-01-01T15:00:00Z',
       bookmakers: [{ key: 'matchbook', last_update: '2027-01-01T12:00:00Z', markets: [{ key: 'h2h', outcomes }] }],
     }
-    expect(parseEvent(event)).toBeNull()
+    expect(parseResult(event)).toEqual([])
   })
 
   const reply = (body, status = 200, headers = {}) =>
     async () => new Response(JSON.stringify(body), { status, headers })
-  const ask = (fetcher) => fetchPrices({ key: 'k', leagues: ['soccer_epl'], now: NOW, fetcher })
+  const ask = (fetcher) => fetchPrices({ key: 'k', jobs: [{ league: 'soccer_epl', market: 'h2h' }], now: NOW, fetcher })
 
   it('explains feed failures in plain words', async () => {
     await expect(ask(reply({}, 401))).rejects.toThrow("isn't working")

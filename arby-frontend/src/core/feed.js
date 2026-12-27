@@ -1,4 +1,4 @@
-import { gameOf, lineOf, outcomesOf } from './market.js'
+import { feedMarket, gameOf, outcomesOf } from './market.js'
 
 // Prices from The Odds API (https://the-odds-api.com). It is called straight
 // from the browser, so the user's key stays on their own device.
@@ -17,10 +17,9 @@ const SITES = {
   unibet_uk: 'unibet',
   sport888: 'sport888',
 }
-const LOOKAHEAD_MS = 3 * 24 * 3600_000
+export const LOOKAHEAD_MS = 3 * 24 * 3600_000
 
-// Only sports where the exchanges settle the match result the same way.
-// Tennis (retirements), ice hockey (overtime) and NFL (ties) can differ.
+// Names for the leagues we'd rather call something other than the feed does.
 export const LEAGUES = {
   soccer_epl: 'Premier League',
   soccer_uefa_champs_league: 'Champions League',
@@ -50,13 +49,12 @@ export const LEAGUES = {
 }
 
 export const DEFAULT_LEAGUES = Object.keys(LEAGUES).slice(0, 3)
-export const AUTO_LEAGUES = 3
 
 export class FeedError extends Error {}
 
 const isoSeconds = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z')
 
-async function get(path, params, fetcher) {
+export async function get(path, params, fetcher) {
   let response
   try {
     response = await fetcher(`${BASE}${path}?${new URLSearchParams(params)}`)
@@ -74,87 +72,125 @@ async function get(path, params, fetcher) {
     throw new FeedError(`The price feed had a problem (${response.status}). Try again shortly.`)
   }
   if (!Array.isArray(body?.data ?? body)) throw new FeedError('The price feed sent something unexpected. Try again shortly.')
-  const left = response.headers.get('x-requests-remaining')
-  return { body, creditsLeft: left == null ? null : Number(left) }
+  const count = (name) => {
+    const value = response.headers.get(name)
+    return value == null ? null : Number(value)
+  }
+  return { body, creditsLeft: count('x-requests-remaining'), creditsUsed: count('x-requests-used') }
 }
 
-function prices(bookmaker, marketKey, line = null) {
-  const market = bookmaker.markets?.find((m) => m.key === marketKey)
-  const entries = (market?.outcomes ?? [])
-    .filter((o) => o.name && (line == null || o.point === line) && Number.isFinite(o.price) && o.price > 1)
+const AT_ONCE = 5
+
+// Runs `work` on every item a few at a time, giving { value } or { error } for each.
+export async function pool(items, work) {
+  const results = Array(items.length)
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++
+      try {
+        results[i] = { value: await work(items[i]) }
+      } catch (error) {
+        results[i] = { error }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: AT_ONCE }, worker))
+  return results
+}
+
+const toMs = (time) => (typeof time === 'number' ? time * 1000 : Date.parse(time))
+const hasPrices = (x) => Object.keys(x.back).length + Object.keys(x.lay).length > 0
+const marketIn = (book, key) => book.markets?.find((m) => m.key === key)
+
+function prices(outcomes = [], nameOf = (o) => o.name.trim()) {
+  const entries = outcomes
+    .filter((o) => o.name && Number.isFinite(o.price) && o.price > 1)
     .map((o) => [
-      line == null ? o.name.trim() : `${o.name.trim()} ${line}`,
+      nameOf(o),
       { odds: o.price, size: Number.isFinite(o.bet_limit) ? Math.floor(o.bet_limit * 100) : null },
     ])
   return Object.fromEntries(entries)
 }
 
-const toMs = (time) => (typeof time === 'number' ? time * 1000 : Date.parse(time))
+const booksIn = (raw) => (raw.bookmakers ?? []).filter((b) => SITES[b.key])
 
-const hasPrices = (x) => Object.keys(x.back).length + Object.keys(x.lay).length > 0
-
-// Turns one feed event into our shape, or null when it can't be compared safely.
-export function parseEvent(raw) {
-  const exchanges = (raw.bookmakers ?? [])
-    .filter((b) => SITES[b.key])
-    .map((b) => {
-      const h2h = b.markets?.find((m) => m.key === 'h2h')
-      return {
-        key: SITES[b.key],
-        updated: toMs(h2h?.last_update ?? b.last_update),
-        back: prices(b, 'h2h'),
-        lay: prices(b, 'h2h_lay'),
-      }
-    })
-    .filter(hasPrices)
-  const outcomes = [
-    ...new Set(exchanges.flatMap((x) => [...Object.keys(x.back), ...Object.keys(x.lay)])),
-  ]
-  // Missing a draw price would make a losing set of bets look like an arb.
-  const expected = raw.sport_key?.startsWith('soccer_')
-    ? [raw.home_team, 'Draw', raw.away_team]
-    : [raw.home_team, raw.away_team]
-  if (outcomes.length !== expected.length || !expected.every((o) => outcomes.includes(o))) return null
-  return {
-    id: raw.id,
+// One of our events, for one bet on a feed game.
+function toEvent(raw, bet, exchanges) {
+  const event = {
+    id: bet ? `${raw.id}:${bet}` : raw.id,
     sport: raw.sport_key,
     league: LEAGUES[raw.sport_key] ?? raw.sport_title ?? '',
     home: raw.home_team,
     away: raw.away_team,
     start: toMs(raw.commence_time),
-    outcomes: expected,
-    exchanges,
   }
+  return { ...event, outcomes: outcomesOf(event), exchanges: exchanges.filter(hasPrices) }
 }
 
-// Over/under bets on the same game, one of our events per line. Whole-number
-// lines are left out because a tie on the line gives the stakes back.
-export function parseTotals(raw) {
-  const books = (raw.bookmakers ?? []).filter((b) => SITES[b.key])
-  const totals = (b) => b.markets?.find((m) => m.key === 'totals')
-  const lines = new Set(books.flatMap((b) => (totals(b)?.outcomes ?? []).map((o) => o.point)))
-  return [...lines]
-    .filter((line) => line > 0 && line % 1 === 0.5)
-    .map((line) => ({
-      id: `${raw.id}:${line}`,
-      sport: raw.sport_key,
-      league: LEAGUES[raw.sport_key] ?? raw.sport_title ?? '',
-      home: raw.home_team,
-      away: raw.away_team,
-      start: toMs(raw.commence_time),
-      outcomes: outcomesOf({ id: `${raw.id}:${line}` }),
-      exchanges: books
-        .map((b) => ({
-          key: SITES[b.key],
-          updated: toMs(totals(b)?.last_update ?? b.last_update),
-          back: prices(b, 'totals', line),
-          lay: {},
-        }))
-        .filter(hasPrices),
-    }))
+// A site's prices for both sides always add up to about this or more. Less
+// means a result is missing, such as a draw, and would look like an arb.
+const LEAST_TOTAL = 0.97
+
+// Who wins. Sites that price a draw are never mixed with sites that don't,
+// because the bets are settled differently.
+export function parseResult(raw) {
+  const exchanges = booksIn(raw).map((b) => {
+    const market = marketIn(b, 'h2h')
+    return {
+      key: SITES[b.key],
+      updated: toMs(market?.last_update ?? b.last_update),
+      back: prices(market?.outcomes),
+      lay: prices(marketIn(b, 'h2h_lay')?.outcomes),
+    }
+  })
+  const teams = [raw.home_team, raw.away_team]
+  const known = exchanges.filter((x) =>
+    [x.back, x.lay].every((side) => Object.keys(side).every((o) => o === 'Draw' || teams.includes(o))),
+  )
+  const hasDraw = (x) => Boolean(x.back.Draw || x.lay.Draw)
+  const complete = (x) => teams.every((t) => x.back[t]) && teams.reduce((sum, t) => sum + 1 / x.back[t].odds, 0) >= LEAST_TOTAL
+
+  if (raw.sport_key?.startsWith('soccer_')) {
+    const event = toEvent(raw, null, known)
+    const priced = (o) => event.exchanges.some((x) => x.back[o] || x.lay[o])
+    return event.outcomes.every(priced) ? [event] : []
+  }
+  return [
+    toEvent(raw, null, known.filter((x) => !hasDraw(x) && complete(x))),
+    toEvent(raw, 'draw', known.filter(hasDraw)),
+  ].filter((event) => event.exchanges.length)
 }
 
-const parseAll = (body) => body.flatMap((raw) => [parseEvent(raw), ...parseTotals(raw)]).filter(Boolean)
+const isHalf = (line) => Math.abs(line % 1) === 0.5
+
+// Over/unders and handicaps, one event per line. Whole-number lines are left
+// out because a tie on the line gives the stakes back.
+function parseLines(raw, marketKey) {
+  const books = booksIn(raw)
+  const totals = marketKey === 'totals'
+  // Handicaps are grouped by the home side's line.
+  const lineOf = (o) => (totals || o.name === raw.home_team ? o.point : -o.point)
+  const outcomesAt = (b, line) => marketIn(b, marketKey)?.outcomes?.filter((o) => lineOf(o) === line)
+  const lines = new Set(books.flatMap((b) => (marketIn(b, marketKey)?.outcomes ?? []).map(lineOf)))
+  return [...lines].filter(isHalf).map((line) =>
+    toEvent(
+      raw,
+      totals ? line : `h${line}`,
+      books.map((b) => ({
+        key: SITES[b.key],
+        updated: toMs(marketIn(b, marketKey)?.last_update ?? b.last_update),
+        back: prices(outcomesAt(b, line), (o) => `${o.name.trim()} ${!totals && o.point > 0 ? '+' : ''}${o.point}`),
+        lay: {},
+      })),
+    ),
+  )
+}
+
+export const parseTotals = (raw) => parseLines(raw, 'totals')
+export const parseHandicaps = (raw) => parseLines(raw, 'spreads')
+
+const parseAll = (body) => body.flatMap((raw) => [...parseResult(raw), ...parseTotals(raw), ...parseHandicaps(raw)])
 
 export async function checkKey(key, fetcher = fetch) {
   await get('/sports/', { apiKey: key }, fetcher)
@@ -174,48 +210,44 @@ async function odds(key, league, markets, extra, fetcher) {
   return { events: parseAll(body), creditsLeft }
 }
 
-export const checkCost = ({ autoLeagues, leagues, goals }) =>
-  (autoLeagues ? AUTO_LEAGUES : leagues.length) * (goals ? 2 : 1)
-
-// The leagues with the most games coming up. Looking this up is free.
-export async function busiestLeagues({ key, now = Date.now(), count = AUTO_LEAGUES, fetcher = fetch }) {
+// The leagues above with the most games coming up. Looking this up is free.
+export async function busiestLeagues({ key, now = Date.now(), count = DEFAULT_LEAGUES.length, fetcher = fetch }) {
   const { body: sports } = await get('/sports/', { apiKey: key }, fetcher)
-  const waiting = Object.keys(LEAGUES).filter((id) => sports.some((s) => s.key === id && s.active !== false))
-  const games = new Map()
-  const worker = async () => {
-    while (waiting.length) {
-      const id = waiting.shift()
-      const found = await get(`/sports/${id}/events/`, { apiKey: key }, fetcher).catch(() => null)
-      const soon = (found?.body ?? []).filter((e) => {
-        const start = toMs(e.commence_time)
-        return start > now && start <= now + LOOKAHEAD_MS
-      })
-      if (soon.length) games.set(id, soon.length)
-    }
-  }
-  await Promise.all(Array.from({ length: 4 }, worker))
-  return Object.keys(LEAGUES)
-    .filter((id) => games.has(id))
-    .sort((a, b) => games.get(b) - games.get(a))
+  const active = Object.keys(LEAGUES).filter((id) => sports.some((s) => s.key === id && s.active !== false))
+  const answers = await pool(active, async (id) => {
+    const { body } = await get(`/sports/${id}/events/`, { apiKey: key }, fetcher)
+    const starts = body.map((e) => toMs(e.commence_time))
+    return { id, games: starts.filter((at) => at > now && at <= now + LOOKAHEAD_MS).length }
+  })
+  return answers
+    .filter((a) => a.value?.games)
+    .map((a) => a.value)
+    .sort((a, b) => b.games - a.games)
     .slice(0, count)
+    .map((a) => a.id)
 }
 
-export const chooseLeagues = ({ autoLeagues, leagues, oddsKey }) =>
-  autoLeagues ? busiestLeagues({ key: oddsKey }) : leagues
-
-// One credit per league that has games, or two with goals. Leagues with none are free.
-export async function fetchPrices({ key, leagues, goals = false, now = Date.now(), fetcher = fetch }) {
+// Each job is one league and one kind of bet, and costs one credit if there
+// are games. `empty` lists the jobs that had games but no prices.
+export async function fetchPrices({ key, jobs, now = Date.now(), fetcher = fetch }) {
   const window = {
     commenceTimeFrom: isoSeconds(now),
     commenceTimeTo: isoSeconds(now + LOOKAHEAD_MS),
   }
-  const settled = await Promise.allSettled(leagues.map((l) => odds(key, l, goals ? 'h2h,totals' : 'h2h', window, fetcher)))
-  const ok = settled.filter((s) => s.status === 'fulfilled').map((s) => s.value)
-  const failed = settled.filter((s) => s.status === 'rejected')
-  if (failed.length && !ok.length) throw failed[0].reason
+  const byLeague = Map.groupBy(jobs, (job) => job.league)
+  const answers = await pool([...byLeague], async ([league, wanted]) => {
+    const markets = wanted.map((job) => job.market)
+    const { events, creditsLeft } = await odds(key, league, markets.join(), window, fetcher)
+    const priced = new Set(events.filter((e) => e.exchanges.length).map(feedMarket))
+    return { events, creditsLeft, empty: wanted.filter((job) => !priced.has(job.market)) }
+  })
+  const ok = answers.filter((a) => a.value).map((a) => a.value)
+  const failed = answers.filter((a) => a.error)
+  if (failed.length && !ok.length) throw failed[0].error
   const credits = ok.map((r) => r.creditsLeft).filter((c) => c != null)
   return {
     events: ok.flatMap((r) => r.events),
+    empty: ok.flatMap((r) => r.empty),
     creditsLeft: credits.length ? Math.min(...credits) : null,
     leaguesFailed: failed.length,
   }
@@ -223,7 +255,7 @@ export async function fetchPrices({ key, leagues, goals = false, now = Date.now(
 
 export async function fetchEvent({ key, event, fetcher = fetch }) {
   const { events, creditsLeft } = await odds(
-    key, event.sport, lineOf(event) ? 'totals' : 'h2h', { eventIds: gameOf(event) }, fetcher,
+    key, event.sport, feedMarket(event), { eventIds: gameOf(event) }, fetcher,
   )
   return { event: events.find((e) => e.id === event.id) ?? null, creditsLeft }
 }
@@ -239,7 +271,7 @@ export async function fetchPast({ key, league, at, fetcher = fetch }) {
   const { body, creditsLeft } = await get(`/historical/sports/${league}/odds/`, params, fetcher)
   return {
     at: Date.parse(body.timestamp) || at,
-    events: (body.data ?? []).map(parseEvent).filter(Boolean),
+    events: parseAll(body.data ?? []),
     creditsLeft,
   }
 }

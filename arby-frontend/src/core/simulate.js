@@ -1,5 +1,6 @@
 import { BOOKMAKERS, findArbs, stillProfitable } from './arb.js'
-import { gameOf } from './market.js'
+import { gameOf, KINDS, kindOf } from './market.js'
+import { sportName } from './rules.js'
 import { GAME_LENGTH_MS } from './store.js'
 
 // Prices further apart than this say nothing about whether a bet would have held.
@@ -24,6 +25,30 @@ const summary = (bets) => ({
   moved: bets.filter((b) => b.next === 'moved').length,
   unknown: bets.filter((b) => b.next === 'unknown').length,
 })
+
+// What each sport and kind of bet turned up, most arbs first. `differ` counts
+// games that only looked like arbs between sites that may settle them differently.
+function tally(ordered, bets, options) {
+  const rows = new Map()
+  const rowFor = (event) => {
+    const name = `${sportName(event.sport)}, ${KINDS[kindOf(event)]}`
+    if (!rows.has(name)) rows.set(name, { name, games: new Set(), arbs: 0, best: 0, differ: new Set() })
+    return rows.get(name)
+  }
+  for (const { at, events } of ordered) {
+    for (const event of events) if (event.exchanges.length > 1) rowFor(event).games.add(gameOf(event))
+    for (const arb of findArbs(events, { ...options, now: at, rulesDiffer: true }).arbs)
+      rowFor(arb.event).differ.add(arb.event.id)
+  }
+  for (const bet of bets) {
+    const row = rowFor(bet)
+    row.arbs += 1
+    row.best = Math.max(row.best, bet.margin)
+  }
+  return [...rows.values()]
+    .map((row) => ({ ...row, games: row.games.size, differ: row.differ.size }))
+    .sort((a, b) => b.arbs - a.arbs || b.differ - a.differ || b.games - a.games)
+}
 
 // Replays price snapshots, [{ at, events }], three ways:
 //   all        every game with an arb, once, ignoring how much money there is
@@ -100,6 +125,7 @@ export function simulate(snapshots, { money, perBet, betsPerDay, minStake, commi
     all: summary([...first.values()]),
     realistic: summary(realistic),
     best: summary(best),
+    kinds: tally(ordered, [...highest.values()], { minStake, commissions, using, budget: perBet }),
     games: games.size,
     checks: ordered.length,
     from: ordered[0]?.at ?? null,

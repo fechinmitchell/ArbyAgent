@@ -1,3 +1,5 @@
+import { agree, allAgree } from './rules.js'
+
 // Arb maths. All money is in whole cents and all odds are decimal.
 //
 // A leg is { exchange, side: 'back' | 'lay', outcome, odds, stake, size, updated }.
@@ -100,8 +102,11 @@ const ALWAYS_TRY = 3
 const BEST_BOOKMAKERS = 2
 
 // The ways worth trying to cover all results of one event across at least two
-// sites. With `using: 'bookmakers'`, every one includes a bookmaker.
-function candidates(event, { commissions, using = 'exchanges' }) {
+// sites. With `using: 'bookmakers'`, every one includes a bookmaker. With
+// `rulesDiffer`, only the ones whose sites may settle the bet differently, which
+// are otherwise left out.
+function candidates(event, { commissions, using = 'exchanges', rulesDiffer = false }) {
+  if (rulesDiffer && allAgree(event)) return []
   const found = []
   const quotes = (side, outcome) => {
     const all = allQuotes(side, outcome)
@@ -138,6 +143,7 @@ function candidates(event, { commissions, using = 'exchanges' }) {
   }
   const ranked = found
     .filter((legs) => using === 'exchanges' || legs.some((leg) => BOOKMAKERS[leg.exchange]))
+    .filter((legs) => agree(event, legs.map((leg) => leg.exchange)) !== rulesDiffer)
     .map((legs) => ({ legs, cost: cost(legs, commissions) }))
     .sort((a, b) => a.cost - b.cost)
   return ranked.filter((c, i) => i < ALWAYS_TRY || c.cost < NEARLY).map((c) => c.legs)

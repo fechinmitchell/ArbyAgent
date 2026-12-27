@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { findArbs, recheck } from './core/arb.js'
 import { updateAlerts } from './core/alerts.js'
-import { chooseLeagues, fetchEvent, fetchPrices } from './core/feed.js'
+import { chooseJobs, markChecked } from './core/coverage.js'
+import { fetchEvent, fetchPrices } from './core/feed.js'
 import { practicePrices, practiceRecheck } from './core/practice.js'
 import { addChecks } from './core/records.js'
 import { addGone, addSpotted, load, placeBet, save, wallet } from './core/store.js'
@@ -70,6 +71,18 @@ export default function App() {
     setState((s) => ({ ...s, ...patch }))
   }
 
+  // Checks whatever is next in turn, and remembers that it was checked.
+  async function checkPrices(settings, jobs) {
+    const wanted = jobs ?? (await chooseJobs(settings))
+    const result = await fetchPrices({ key: settings.oddsKey, jobs: wanted })
+    setState((s) => ({
+      ...s,
+      checked: markChecked(s.checked, wanted, result.empty, Date.now()),
+      creditsLeft: result.creditsLeft ?? s.creditsLeft,
+    }))
+    return result
+  }
+
   async function runScan() {
     const mine = ++session.current
     setBusy('scan')
@@ -79,7 +92,7 @@ export default function App() {
       const round = state.round + 1
       const result = practice
         ? { events: practicePrices(round, Date.now()), creditsLeft: state.creditsLeft, leaguesFailed: 0 }
-        : await fetchPrices({ key: state.oddsKey, leagues: await chooseLeagues(state), goals: state.goals })
+        : await checkPrices(state)
       if (mine !== session.current) return
       const at = Date.now()
       setNow(at)
@@ -179,6 +192,7 @@ export default function App() {
         {tab === 'simulate' && (
           <Simulate
             {...{ state, now }}
+            onCheck={(jobs) => checkPrices(state, jobs)}
             onSim={(patch) => setState((s) => ({ ...s, sim: { ...s.sim, ...patch } }))}
             onCredits={(creditsLeft) =>
               creditsLeft != null && setState((s) => ({ ...s, creditsLeft }))
