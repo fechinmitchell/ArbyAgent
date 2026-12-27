@@ -1,0 +1,438 @@
+[
+ {
+  "id": "33253587ab91387b138645f365049d87",
+  "sport_key": "basketball_nbl",
+  "sport_title": "NBL",
+  "commence_time": 1728185760,
+  "home_team": "Melbourne United",
+  "away_team": "Cairns Taipans",
+  "bookmakers": [
+   {
+    "key": "betfair_ex_eu",
+    "title": "Betfair",
+    "last_update": 1728189999,
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": 1728189999,
+      "outcomes": [
+       {
+        "name": "Cairns Taipans",
+        "price": 1.71
+       },
+       {
+        "name": "Melbourne United",
+        "price": 2.34
+       }
+      ]
+     },
+     {
+      "key": "h2h_lay",
+      "last_update": 1728189999,
+      "outcomes": [
+       {
+        "name": "Cairns Taipans",
+        "price": 1.74
+       },
+       {
+        "name": "Melbourne United",
+        "price": 2.4
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "fa486bfbcf4ebb868ce86607bdbb7edc",
+  "sport_key": "mma_mixed_martial_arts",
+  "sport_title": "MMA",
+  "commence_time": 1728190020,
+  "home_team": "Alex Pereira",
+  "away_team": "Khalil Rountree",
+  "bookmakers": [
+   {
+    "key": "betfair_ex_eu",
+    "title": "Betfair",
+    "last_update": 1728190014,
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": 1728190014,
+      "outcomes": [
+       {
+        "name": "Alex Pereira",
+        "price": 1.23
+       },
+       {
+        "name": "Khalil Rountree",
+        "price": 5.0
+       }
+      ]
+     },
+     {
+      "key": "h2h_lay",
+      "last_update": 1728190014,
+      "outcomes": [
+       {
+        "name": "Alex Pereira",
+        "price": 1.24
+       },
+       {
+        "name": "Khalil Rountree",
+        "price": 5.4
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "042e83fe0114ac1dfc09a612568cfe7f",
+  "sport_key": "soccer_mexico_ligamx",
+  "sport_title": "Liga MX",
+  "commence_time": 1728184200,
+  "home_team": "León",
+  "away_team": "América",
+  "bookmakers": [
+   {
+    "key": "betfair_ex_eu",
+    "title": "Betfair",
+    "last_update": 1728190064,
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": 1728190064,
+      "outcomes": [
+       {
+        "name": "América",
+        "price": 12.0
+       },
+       {
+        "name": "León",
+        "price": 1.51
+       },
+       {
+        "name": "Draw",
+        "price": 3.6
+       }
+      ]
+     },
+     {
+      "key": "h2h_lay",
+      "last_update": 1728190064,
+      "outcomes": [
+       {
+        "name": "América",
+        "price": 14.0
+       },
+       {
+        "name": "León",
+        "price": 1.55
+       },
+       {
+        "name": "Draw",
+        "price": 3.8
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "92b0d7ac257a5c3bfb0673deff7fc2df",
+  "sport_key": "tennis_atp_shanghai_masters",
+  "sport_title": "ATP Shanghai Masters",
+  "commence_time": 1728189000,
+  "home_team": "Flavio Cobolli",
+  "away_team": "Stan Wawrinka",
+  "bookmakers": [
+   {
+    "key": "betfair_ex_eu",
+    "title": "Betfair",
+    "last_update": 1728190088,
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": 1728190088,
+      "outcomes": [
+       {
+        "name": "Flavio Cobolli",
+        "price": 1.43
+       },
+       {
+        "name": "Stan Wawrinka",
+        "price": 3.2
+       }
+      ]
+     },
+     {
+      "key": "h2h_lay",
+      "last_update": 1728190088,
+      "outcomes": [
+       {
+        "name": "Flavio Cobolli",
+        "price": 1.45
+       },
+       {
+        "name": "Stan Wawrinka",
+        "price": 3.35
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "matchbook",
+    "title": "Matchbook",
+    "last_update": 1728190086,
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": 1728190086,
+      "outcomes": [
+       {
+        "name": "Flavio Cobolli",
+        "price": 1.43
+       },
+       {
+        "name": "Stan Wawrinka",
+        "price": 3.2
+       }
+      ]
+     },
+     {
+      "key": "h2h_lay",
+      "last_update": 1728190086,
+      "outcomes": [
+       {
+        "name": "Flavio Cobolli",
+        "price": 1.46
+       },
+       {
+        "name": "Stan Wawrinka",
+        "price": 3.35
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "174ddbb30b430bece3d8f41f87ce3049",
+  "sport_key": "tennis_atp_shanghai_masters",
+  "sport_title": "ATP Shanghai Masters",
+  "commence_time": 1728189000,
+  "home_team": "Jordan Thompson",
+  "away_team": "Tallon Griekspoor",
+  "bookmakers": [
+   {
+    "key": "betfair_ex_eu",
+    "title": "Betfair",
+    "last_update": 1728190088,
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": 1728190088,
+      "outcomes": [
+       {
+        "name": "Jordan Thompson",
+        "price": 1.76
+       },
+       {
+        "name": "Tallon Griekspoor",
+        "price": 2.26
+       }
+      ]
+     },
+     {
+      "key": "h2h_lay",
+      "last_update": 1728190088,
+      "outcomes": [
+       {
+        "name": "Jordan Thompson",
+        "price": 1.8
+       },
+       {
+        "name": "Tallon Griekspoor",
+        "price": 2.3
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "matchbook",
+    "title": "Matchbook",
+    "last_update": 1728190086,
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": 1728190086,
+      "outcomes": [
+       {
+        "name": "Jordan Thompson",
+        "price": 1.76
+       },
+       {
+        "name": "Tallon Griekspoor",
+        "price": 2.24
+       }
+      ]
+     },
+     {
+      "key": "h2h_lay",
+      "last_update": 1728190086,
+      "outcomes": [
+       {
+        "name": "Jordan Thompson",
+        "price": 1.81
+       },
+       {
+        "name": "Tallon Griekspoor",
+        "price": 2.3
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "37dd8f164c8b8ea2c1252ed2dfce87dc",
+  "sport_key": "tennis_atp_shanghai_masters",
+  "sport_title": "ATP Shanghai Masters",
+  "commence_time": 1728189420,
+  "home_team": "Matteo Arnaldi",
+  "away_team": "Daniil Medvedev",
+  "bookmakers": [
+   {
+    "key": "betfair_ex_eu",
+    "title": "Betfair",
+    "last_update": 1728190088,
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": 1728190088,
+      "outcomes": [
+       {
+        "name": "Daniil Medvedev",
+        "price": 1.11
+       },
+       {
+        "name": "Matteo Arnaldi",
+        "price": 6.8
+       }
+      ]
+     },
+     {
+      "key": "h2h_lay",
+      "last_update": 1728190088,
+      "outcomes": [
+       {
+        "name": "Daniil Medvedev",
+        "price": 1.17
+       },
+       {
+        "name": "Matteo Arnaldi",
+        "price": 9.6
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "matchbook",
+    "title": "Matchbook",
+    "last_update": 1728190086,
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": 1728190086,
+      "outcomes": [
+       {
+        "name": "Daniil Medvedev",
+        "price": 1.1
+       },
+       {
+        "name": "Matteo Arnaldi",
+        "price": 9.2
+       }
+      ]
+     },
+     {
+      "key": "h2h_lay",
+      "last_update": 1728190086,
+      "outcomes": [
+       {
+        "name": "Daniil Medvedev",
+        "price": 1.13
+       },
+       {
+        "name": "Matteo Arnaldi",
+        "price": 10.5
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dcda2fe9353cab43ee4dd367a0e5eb47",
+  "sport_key": "soccer_usa_mls",
+  "sport_title": "MLS",
+  "commence_time": 1728182520,
+  "home_team": "LA Galaxy",
+  "away_team": "Austin FC",
+  "bookmakers": [
+   {
+    "key": "betfair_ex_eu",
+    "title": "Betfair",
+    "last_update": 1728189846,
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": 1728189846,
+      "outcomes": [
+       {
+        "name": "Austin FC",
+        "price": 19.0
+       },
+       {
+        "name": "LA Galaxy",
+        "price": 1.05
+       },
+       {
+        "name": "Draw",
+        "price": 10.0
+       }
+      ]
+     },
+     {
+      "key": "h2h_lay",
+      "last_update": 1728189846,
+      "outcomes": [
+       {
+        "name": "Austin FC",
+        "price": 1000.0
+       },
+       {
+        "name": "LA Galaxy",
+        "price": 1.11
+       },
+       {
+        "name": "Draw",
+        "price": 50.0
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

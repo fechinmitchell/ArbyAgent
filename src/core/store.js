@@ -1,0 +1,98 @@
+import { EXCHANGES } from './arb.js'
+import { LEAGUES } from './feed.js'
+
+const STORAGE_KEY = 'arby-agent'
+const GAME_LENGTH_MS = 3 * 3600_000
+export const PRACTICE_GAME_MS = 20_000
+
+const emptyBook = () => ({ bets: [], spotted: [], gone: 0 })
+
+export const defaults = () => ({
+  mode: 'practice',
+  oddsKey: '',
+  creditsLeft: null,
+  startingMoney: 1000,
+  minStake: 200,
+  commissions: Object.fromEntries(Object.entries(EXCHANGES).map(([k, x]) => [k, x.commission])),
+  leagues: Object.keys(LEAGUES).slice(0, 3),
+  round: 0,
+  books: { practice: emptyBook(), real: emptyBook() },
+})
+
+export function load(storage = globalThis.localStorage) {
+  try {
+    const saved = JSON.parse(storage.getItem(STORAGE_KEY))
+    const base = defaults()
+    return {
+      ...base,
+      ...saved,
+      commissions: { ...base.commissions, ...saved?.commissions },
+      books: { ...base.books, ...saved?.books },
+    }
+  } catch {
+    return defaults()
+  }
+}
+
+export function save(state, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(state))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const isFinished = (bet, now) => now >= bet.endsAt
+
+export function wallet(state, now) {
+  const { bets } = state.books[state.mode]
+  const open = bets.filter((bet) => !isFinished(bet, now))
+  const done = bets.filter((bet) => isFinished(bet, now))
+  const sum = (list, field) => list.reduce((total, bet) => total + bet[field], 0)
+  return {
+    free: state.startingMoney + sum(done, 'profit') - sum(open, 'risk'),
+    tiedUp: sum(open, 'risk'),
+    profit: sum(done, 'profit'),
+    toCome: sum(open, 'profit'),
+    nextFree: open.length ? Math.min(...open.map((bet) => bet.endsAt)) : null,
+  }
+}
+
+const withBook = (state, change) => ({
+  ...state,
+  books: { ...state.books, [state.mode]: { ...state.books[state.mode], ...change } },
+})
+
+export function addSpotted(state, arbs, now) {
+  const { spotted } = state.books[state.mode]
+  const known = new Set(spotted.map((s) => s.id))
+  const fresh = arbs
+    .filter((arb) => !known.has(arb.event.id))
+    .map((arb) => ({ id: arb.event.id, margin: arb.margin, profit: arb.profit, at: now }))
+  return fresh.length ? withBook(state, { spotted: [...spotted, ...fresh] }) : state
+}
+
+export const addGone = (state) =>
+  withBook(state, { gone: state.books[state.mode].gone + 1 })
+
+export function placeBet(state, arb, now) {
+  const { event, legs, risk, profit } = arb
+  if (risk > wallet(state, now).free) throw new Error('Not enough free pretend money')
+  const { bets } = state.books[state.mode]
+  const bet = {
+    id: event.id,
+    home: event.home,
+    away: event.away,
+    league: event.league,
+    start: event.start,
+    endsAt: state.mode === 'practice' ? now + PRACTICE_GAME_MS : event.start + GAME_LENGTH_MS,
+    legs,
+    risk,
+    profit,
+    placedAt: now,
+  }
+  return withBook(state, { bets: [bet, ...bets] })
+}
+
+export const resetBook = (state) => withBook(state, emptyBook())
