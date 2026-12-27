@@ -1,7 +1,7 @@
 // Price snapshots kept on this device, in IndexedDB because they outgrow
 // localStorage. Falls back to memory when the browser blocks storage.
 
-const KEEP_MS = 60 * 24 * 3600_000
+export const KEEP_MS = 180 * 24 * 3600_000
 const memory = new Map()
 let opening = null
 
@@ -41,9 +41,10 @@ async function write(name, value) {
 
 export const getChecks = async () => (await read('checks')) ?? []
 
-export async function addCheck(check) {
-  const recent = (await getChecks()).filter((c) => check.at - c.at < KEEP_MS)
-  const checks = [...recent, check]
+// Adds checks, skipping any already saved, and drops the oldest.
+export async function addChecks(added, now = Date.now()) {
+  const byTime = new Map([...added, ...(await getChecks())].map((c) => [c.at, c]))
+  const checks = [...byTime.values()].filter((c) => now - c.at < KEEP_MS).sort((a, b) => a.at - b.at)
   await write('checks', checks)
   return checks
 }

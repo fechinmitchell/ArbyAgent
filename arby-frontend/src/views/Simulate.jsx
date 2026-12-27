@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { fromCsv, toCsv } from '../core/csv.js'
 import { fetchPrices } from '../core/feed.js'
 import { downloadPast, pastCost } from '../core/history.js'
 import { practiceWeek } from '../core/practice.js'
-import { addCheck, getChecks, getPast, savePast } from '../core/records.js'
+import { addChecks, getChecks, getPast, KEEP_MS, savePast } from '../core/records.js'
 import { simulate } from '../core/simulate.js'
+import { fetchNewChecks } from '../core/sync.js'
 import { euro, percent, when } from '../format.js'
+import { saveFile } from '../save-file.js'
 import Leg from './Leg.jsx'
 
 const SOURCES = { today: 'Today', checks: 'My checks', past: 'Past days', example: 'Example' }
@@ -134,6 +137,8 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
   const [source, setSource] = useState('today')
   const [days, setDays] = useState(7)
   const [checks, setChecks] = useState([])
+  const [automatic, setAutomatic] = useState(false)
+  const [message, setMessage] = useState(null)
   const [past, setPast] = useState(null)
   const [progress, setProgress] = useState(null)
   const [error, setError] = useState(null)
@@ -141,10 +146,25 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
   const stop = useRef(null)
 
   useEffect(() => {
-    getChecks().then(setChecks)
-    getPast().then(setPast)
-    return () => stop.current?.abort()
-  }, [])
+    let open = true
+    async function loadChecks() {
+      const saved = await getChecks()
+      if (open) setChecks(saved)
+      if (!state.oddsKey) return
+      const have = saved.map((c) => c.at)
+      const synced = await fetchNewChecks({ key: state.oddsKey, have, since: Date.now() - KEEP_MS })
+      const all = synced.checks.length ? await addChecks(synced.checks) : null
+      if (!open) return
+      setAutomatic(synced.on)
+      if (all) setChecks(all)
+    }
+    loadChecks()
+    getPast().then((saved) => open && setPast(saved))
+    return () => {
+      open = false
+      stop.current?.abort()
+    }
+  }, [state.oddsKey])
 
   const today = startOfDay(now)
   const snapshots = useMemo(
@@ -170,12 +190,27 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
     try {
       const prices = await fetchPrices({ key: oddsKey, leagues })
       onCredits(prices.creditsLeft)
-      setChecks(await addCheck({ at: Date.now(), events: prices.events }))
+      setChecks(await addChecks([{ at: Date.now(), events: prices.events }]))
       if (prices.leaguesFailed) setError(`${count(prices.leaguesFailed, 'league')} couldn't be checked this time.`)
     } catch (e) {
       setError(e.message)
     } finally {
       setProgress(null)
+    }
+  }
+
+  async function loadFile(event) {
+    const [file] = event.target.files
+    event.target.value = ''
+    if (!file) return
+    setError(null)
+    setMessage(null)
+    try {
+      const added = fromCsv(await file.text())
+      setChecks(await addChecks(added))
+      setMessage(`Loaded ${count(added.length, 'check')}.`)
+    } catch (e) {
+      setError(e.message)
     }
   }
 
@@ -206,7 +241,7 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
   const cost = pastCost(days, leagues, now)
   const intro = {
     today: "What you'd have made today. Each check takes real prices as they are now and adds them to the day.",
-    checks: 'Every real price check made on this device, replayed as one run. It covers more the more you check.',
+    checks: 'Your free price history. Every check is saved with all its prices, and replayed here as one run.',
     past: 'Real prices from past days, one check an hour from 9am to 10pm. This needs a paid Odds API plan.',
     example: 'A made-up week, so you can see what the results look like.',
   }[source]
@@ -222,6 +257,7 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
           onPick={(id) => {
             setSource(id)
             setError(null)
+            setMessage(null)
           }}
         />
         <p>{intro}</p>
@@ -233,7 +269,7 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
             onPick={setDays}
           />
         )}
-        {source !== 'example' && !ready && (
+        {(source === 'today' || source === 'past') && !ready && (
           <button className="go" onClick={onAddKey}>
             {oddsKey ? 'Pick a league' : 'Add your odds key'}
           </button>
@@ -242,6 +278,24 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
           <button className="go" disabled={busy} onClick={checkNow}>
             {busy ? 'Checking prices…' : 'Check prices now'}
           </button>
+        )}
+        {source === 'checks' && (
+          <>
+            <button
+              className="go"
+              disabled={!checks.length}
+              onClick={() => saveFile('arby-prices.csv', toCsv(checks))}
+            >
+              Download {checks.length ? count(checks.length, 'check') : 'prices'}
+            </button>
+            <label className="file">
+              Load a downloaded file
+              <input id="load-prices" type="file" accept=".csv,text/csv" onChange={loadFile} />
+            </label>
+            <p className="aside" role="status">
+              {message ?? `Automatic checks are ${automatic ? 'on, four times a day' : 'off'}.`}
+            </p>
+          </>
         )}
         {source === 'past' && ready && !busy && (
           <>
@@ -294,8 +348,8 @@ export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
           </Results>
         </>
       )}
-      {!result && (source === 'today' || source === 'checks') && ready && (
-        <p className="aside">No checks {source === 'today' ? 'today' : 'saved'} yet.</p>
+      {!result && source === 'today' && ready && (
+        <p className="aside">No checks today yet.</p>
       )}
     </>
   )
