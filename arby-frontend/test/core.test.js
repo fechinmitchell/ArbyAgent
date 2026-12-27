@@ -166,4 +166,10 @@ describe('pretend money', () => {
     expect(load({ getItem: () => null })).toEqual(defaults())
     expect(load(undefined)).toEqual(defaults())
   })
+
+  it('opens what an older version saved', () => {
+    const old = { ...defaults(), startingMoney: 2000 }
+    delete old.sim
+    expect(load({ getItem: () => JSON.stringify(old) })).toEqual({ ...defaults(), startingMoney: 2000 })
+  })
 })

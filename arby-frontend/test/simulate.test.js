@@ -6,7 +6,9 @@ import { simulate } from '../src/core/simulate.js'
 const NOW = 1_800_000_000_000
 const HOUR = 3600_000
 const options = {
-  startingMoney: 1000,
+  money: 1000,
+  perBet: 1000,
+  betsPerDay: 5,
   minStake: 200,
   commissions: { betfair: 0.05, matchbook: 0.02, smarkets: 0.02 },
 }
@@ -16,24 +18,56 @@ const at = (time, events) => ({
   events: events.map((e) => ({ ...e, exchanges: e.exchanges.map((x) => ({ ...x, updated: time })) })),
 })
 
-describe('simulate', () => {
-  it('never spends money that is tied up, and reuses it once a game ends', () => {
-    const [first, second] = games
-    const busy = simulate([at(NOW, [first, second])], options)
-    expect(busy.bets).toHaveLength(1)
-    expect(busy.missed).toBe(1)
+const HOLDS = games[1]
+const GOES = games[2]
+const moved = (game, time) => practiceRecheck(game, time)
+const copies = (n, start) => Array.from({ length: n }, (_, i) => ({ ...games[0], id: `g${i}`, start }))
 
-    const later = { ...first, id: 'later', start: NOW + 10 * HOUR }
-    const freed = simulate([at(NOW, [second]), at(NOW + 6 * HOUR, [later])], options)
-    expect(freed.bets).toHaveLength(2)
-    expect(freed.bets[1].risk).toBeGreaterThan(1000)
-    expect(freed.profit).toBe(freed.bets[0].profit + freed.bets[1].profit)
+describe('simulate', () => {
+  it('counts every arb once in "all", even with no money for it', () => {
+    const run = simulate([at(NOW, games), at(NOW + 60_000, games)], options)
+    expect(run.all.bets).toHaveLength(3)
+    expect(run.realistic.bets).toHaveLength(1)
+    expect(run.games).toBe(4)
   })
 
-  it('bets on a game once, however often it is seen', () => {
-    const run = simulate([at(NOW, [games[0]]), at(NOW + 60_000, [games[0]])], { ...options, startingMoney: 100_000 })
-    expect(run.bets).toHaveLength(1)
-    expect(run.games).toBe(1)
+  it('ties realistic money up until the game ends, then uses it again', () => {
+    const later = { ...games[0], id: 'later', start: NOW + 10 * HOUR }
+    const freed = simulate([at(NOW, [HOLDS]), at(NOW + 6 * HOUR, [later])], options)
+    expect(freed.realistic.bets).toHaveLength(2)
+    const stuck = simulate([at(NOW, [HOLDS]), at(NOW + HOUR, [later])], options)
+    expect(stuck.realistic.bets).toHaveLength(1)
+  })
+
+  it('keeps to the daily limit and the most per bet', () => {
+    const limits = { ...options, money: 50_000, perBet: 2000, betsPerDay: 3 }
+    const run = simulate([at(NOW, copies(8, NOW + HOUR))], limits)
+    expect(run.all.bets).toHaveLength(8)
+    for (const plan of [run.realistic, run.best]) {
+      expect(plan.bets).toHaveLength(3)
+      expect(plan.bets.every((b) => b.risk <= 2000)).toBe(true)
+    }
+    const nextDay = copies(8, NOW + 26 * HOUR).map((g) => ({ ...g, id: `n${g.id}` }))
+    const two = simulate([at(NOW, copies(8, NOW + HOUR)), at(NOW + 24 * HOUR, nextDay)], limits)
+    expect(two.realistic.bets).toHaveLength(6)
+  })
+
+  it('leaves arbs that went out of "realistic" and spends the money on another', () => {
+    const next = NOW + 20 * 60_000
+    const small = games[0]
+    const run = simulate([at(NOW, [GOES, small]), at(next, [moved(GOES, next), moved(small, next)])], options)
+    expect(run.all).toMatchObject({ held: 1, moved: 1 })
+    expect(run.realistic.bets.map((b) => b.home)).toEqual([small.home])
+    expect(simulate([at(NOW, [GOES])], options).realistic).toMatchObject({ unknown: 1 })
+  })
+
+  it('picks the highest margins for "best", at the best moment, within the money', () => {
+    const better = structuredClone(games[0])
+    better.exchanges[0].back['Harbour Town'].odds = 2.4
+    const run = simulate([at(NOW, [games[0], HOLDS]), at(NOW + HOUR / 2, [better])], options)
+    expect(run.best.bets).toHaveLength(1)
+    expect(run.best.bets[0]).toMatchObject({ id: better.id, at: NOW + HOUR / 2 })
+    expect(run.best.bets[0].margin).toBeGreaterThan(run.realistic.bets[0].margin)
   })
 
   it('counts a bet as held when a better one appears elsewhere', () => {
@@ -41,29 +75,20 @@ describe('simulate', () => {
     better.exchanges[1].lay['Harbour Town'].odds = 2.13
     better.exchanges[0].back.Northgate.odds = 3.9
     const run = simulate([at(NOW, [games[0]]), at(NOW + 60_000, [better])], options)
-    expect(run.bets[0].next).toBe('held')
-  })
-
-  it('separates bets that held from bets that went', () => {
-    const next = NOW + 20 * 60_000
-    const run = (game) => simulate([at(NOW, [game]), at(next, [practiceRecheck(game, next)])], options)
-    expect(run(games[0]).bets[0].next).toBe('held')
-    expect(run(games[0]).heldProfit).toBe(run(games[0]).profit)
-    expect(run(games[2]).bets[0].next).toBe('moved')
-    expect(run(games[2]).heldProfit).toBe(0)
-    expect(simulate([at(NOW, [games[2]])], options).bets[0].next).toBe('unknown')
+    expect(run.all.bets[0].next).toBe('held')
   })
 
   it('reports how close it got when there is nothing', () => {
     const run = simulate([at(NOW, [games[3]])], options)
-    expect(run).toMatchObject({ profit: 0, bets: [], games: 1, checks: 1, anyLay: true })
+    expect(run).toMatchObject({ all: { profit: 0, bets: [] }, games: 1, checks: 1, anyLay: true })
     expect(run.closest.margin).toBeLessThan(0)
-    expect(simulate([], options)).toMatchObject({ profit: 0, checks: 0 })
+    expect(simulate([], options)).toMatchObject({ realistic: { profit: 0 }, checks: 0 })
   })
 
   it('has an example week with bets that hold and bets that go', () => {
     const run = simulate(practiceWeek(NOW), options)
-    expect(new Set(run.bets.map((b) => b.next))).toEqual(new Set(['held', 'moved']))
+    expect(run.all.held).toBeGreaterThan(0)
+    expect(run.all.moved).toBeGreaterThan(0)
   })
 })
 

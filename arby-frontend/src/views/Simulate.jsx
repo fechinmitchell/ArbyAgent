@@ -8,8 +8,26 @@ import { euro, percent, when } from '../format.js'
 import Leg from './Leg.jsx'
 
 const SOURCES = { today: 'Today', checks: 'My checks', past: 'Past days', example: 'Example' }
-const MONEY = [1000, 5000, 10000, 50000]
 const DAYS = [1, 3, 7, 14]
+const CHOICES = {
+  money: { label: 'Money to start with', values: [1000, 5000, 10000, 50000], show: (v) => `€${v / 100}` },
+  perBet: { label: 'Most on each bet', values: [1000, 2000, 5000, 10000], show: (v) => `€${v / 100}` },
+  betsPerDay: { label: 'Bets a day', values: [1, 3, 5, 10], show: String },
+}
+const PLANS = {
+  all: {
+    name: 'Every one found',
+    about: 'Every game with an arb, once each. It ignores your money and daily limit, so you could not have done all of these.',
+  },
+  realistic: {
+    name: 'Realistic',
+    about: 'Taken as they appeared, within your money and daily limit. Money is tied up until each game ends, and arbs gone by the next check are left out.',
+  },
+  best: {
+    name: 'Best priced',
+    about: 'The highest profit percentages, within the same limits. Picked with hindsight, so you would only have known afterwards.',
+  },
+}
 const NEXT = {
   held: 'Still there at the next check',
   moved: 'Gone by the next check',
@@ -31,50 +49,59 @@ function Chips({ label, options, value, onPick }) {
   )
 }
 
-function Results({ result, money, now, example }) {
-  const { bets, closest } = result
+function Nothing({ closest }) {
+  return (
+    <p>
+      No bets worth making.
+      {closest?.margin <= 0 &&
+        ` The closest was ${closest.event.home} v ${closest.event.away}, which would have lost ${percent(-closest.margin)}.`}
+      {closest?.margin > 0 &&
+        ` ${closest.event.home} v ${closest.event.away} came close, but the stakes were under the minimum bet.`}
+    </p>
+  )
+}
+
+function Results({ result, now, example, children }) {
+  const [plan, setPlan] = useState('realistic')
+  const { bets, staked, moved, unknown } = result[plan]
   return (
     <>
       <article className="slip">
         <p className="muted">
           {example ? 'Made-up prices, ' : 'Real prices, '}
-          {count(result.checks, 'check')} of {count(result.games, 'game')}
+          {count(result.checks, 'check')} of {count(result.games, 'game')}. Profit is after fees.
         </p>
-        <p className="profit">
-          <strong>+{euro(result.profit)}</strong>
-          <span>
-            on {euro(money)} after fees, if every bet went through ({percent(result.profit / money)})
-          </span>
-        </p>
-        {bets.length > 0 ? (
-          <>
-            <p>
-              <strong>{euro(result.heldProfit)}</strong> of that came from bets still there at the next check.{' '}
-              {result.moved > 0 && `${count(result.moved, 'bet')} had gone by then. `}
-              {result.unknown > 0 && `${count(result.unknown, 'bet')} had no later check to compare.`}
-            </p>
-            {result.missed > 0 && (
-              <p className="muted">
-                {count(result.missed, 'more game')} would have worked, but the money was tied up.
-              </p>
-            )}
-          </>
+        <div className="plans" role="group" aria-label="Which bets to count">
+          {Object.entries(PLANS).map(([id, { name }]) => (
+            <button key={id} aria-pressed={id === plan} onClick={() => setPlan(id)}>
+              <span>
+                {name}
+                <small>{count(result[id].bets.length, 'bet')}</small>
+              </span>
+              <strong>+{euro(result[id].profit)}</strong>
+            </button>
+          ))}
+        </div>
+        <p className="muted">{PLANS[plan].about}</p>
+        {result.all.bets.length === 0 ? (
+          <Nothing closest={result.closest} />
+        ) : bets.length === 0 ? (
+          <p>None of the bets found fit these limits.</p>
         ) : (
           <p>
-            No bets worth making.
-            {closest?.margin <= 0 &&
-              ` The closest was ${closest.event.home} v ${closest.event.away}, which would have lost ${percent(-closest.margin)}.`}
-            {closest?.margin > 0 &&
-              ` ${closest.event.home} v ${closest.event.away} came close, but the stakes were under the minimum bet.`}
+            {euro(staked)} bet in total.{' '}
+            {moved > 0 && `${count(moved, 'bet')} had gone by the next check. `}
+            {unknown > 0 && `${count(unknown, 'bet')} had no later check to compare.`}
           </p>
         )}
         {result.games > 0 && !result.anyLay && (
           <p className="muted">These prices had no "bet against" odds, so only some kinds of arb could be found.</p>
         )}
       </article>
+      {children}
       <p className="mode">
         {example
-          ? "This shows how the screen works. It says nothing about whether Arby makes money."
+          ? 'This shows how the screen works. It says nothing about whether Arby makes money.'
           : "This can't show whether both bets would really have gone through. One that didn't could have lost money."}
       </p>
       {bets.map((bet) => (
@@ -87,7 +114,10 @@ function Results({ result, money, now, example }) {
               <span className="muted">{when(bet.at, now)}</span>
               <span className="muted">{NEXT[bet.next]}</span>
             </span>
-            <strong>+{euro(bet.profit)}</strong>
+            <span className="amount">
+              <strong>+{euro(bet.profit)}</strong>
+              <span className="muted">{percent(bet.margin)}</span>
+            </span>
           </summary>
           <ul className="legs">
             {bet.legs.map((leg) => (
@@ -100,9 +130,8 @@ function Results({ result, money, now, example }) {
   )
 }
 
-export default function Simulate({ state, now, onCredits, onAddKey }) {
+export default function Simulate({ state, now, onSim, onCredits, onAddKey }) {
   const [source, setSource] = useState('today')
-  const [money, setMoney] = useState(state.startingMoney)
   const [days, setDays] = useState(7)
   const [checks, setChecks] = useState([])
   const [past, setPast] = useState(null)
@@ -128,10 +157,10 @@ export default function Simulate({ state, now, onCredits, onAddKey }) {
       })[source],
     [source, checks, past, example, today],
   )
-  const { minStake, commissions, oddsKey, leagues } = state
+  const { sim, minStake, commissions, oddsKey, leagues } = state
   const result = useMemo(
-    () => (snapshots.length ? simulate(snapshots, { startingMoney: money, minStake, commissions }) : null),
-    [snapshots, money, minStake, commissions],
+    () => (snapshots.length ? simulate(snapshots, { ...sim, minStake, commissions }) : null),
+    [snapshots, sim, minStake, commissions],
   )
   const busy = progress != null
 
@@ -242,19 +271,27 @@ export default function Simulate({ state, now, onCredits, onAddKey }) {
 
       {result && (
         <>
-          <Chips
-            label="Starting money"
-            options={[...new Set([state.startingMoney, ...MONEY])].sort((a, b) => a - b).map((m) => [m, `€${m / 100}`])}
-            value={money}
-            onPick={setMoney}
-          />
           {source === 'past' && (
             <p className="mode">
               {when(result.from, now)} to {when(result.to, now)}
               {!past.complete && '. This run stopped early'}
             </p>
           )}
-          <Results {...{ result, money, now }} example={source === 'example'} />
+          <Results {...{ result, now }} example={source === 'example'}>
+            <section className="limits">
+              {Object.entries(CHOICES).map(([id, { label, values, show }]) => (
+                <div key={id}>
+                  <p>{label}</p>
+                  <Chips
+                    label={label}
+                    options={values.map((v) => [v, show(v)])}
+                    value={sim[id]}
+                    onPick={(v) => onSim({ [id]: v })}
+                  />
+                </div>
+              ))}
+            </section>
+          </Results>
         </>
       )}
       {!result && (source === 'today' || source === 'checks') && ready && (

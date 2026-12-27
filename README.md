@@ -16,7 +16,14 @@ choose **Share > Add to Home Screen**.
 
 ## Simulate
 
-The Simulate tab replays real prices and says yes to every arb the money allows.
+The Simulate tab replays real prices and compares three sets of bets:
+
+- **Every one found**: each game with an arb, once, however much money it would take.
+- **Realistic**: in the order they appeared, within your money, stake and daily limit. Money is tied up until each game
+  ends, and arbs that had gone by the next check are left out.
+- **Best priced**: the highest profit percentages within the same limits, picked with hindsight.
+
+It starts at €10 in total, €10 a bet and 5 bets a day. Change these on the screen. The prices come from:
 
 - **Today** and **My checks** use the price checks made on this device. They work with a free key.
 - **Past days** downloads one snapshot an hour, 9am to 10pm, from The Odds API's historical prices. That needs a paid

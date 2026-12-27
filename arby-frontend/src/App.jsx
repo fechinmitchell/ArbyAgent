@@ -170,6 +170,7 @@ export default function App() {
         {tab === 'simulate' && (
           <Simulate
             {...{ state, now }}
+            onSim={(patch) => setState((s) => ({ ...s, sim: { ...s.sim, ...patch } }))}
             onCredits={(creditsLeft) =>
               creditsLeft != null && setState((s) => ({ ...s, creditsLeft }))
             }

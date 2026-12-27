@@ -15,6 +15,7 @@ export const defaults = () => ({
   minStake: 200,
   commissions: Object.fromEntries(Object.entries(EXCHANGES).map(([k, x]) => [k, x.commission])),
   leagues: Object.keys(LEAGUES).slice(0, 3),
+  sim: { money: 1000, perBet: 1000, betsPerDay: 5 },
   round: 0,
   books: { practice: emptyBook(), real: emptyBook() },
 })
@@ -28,6 +29,7 @@ export function load(storage) {
     return {
       ...base,
       ...saved,
+      sim: { ...base.sim, ...saved?.sim },
       commissions: { ...base.commissions, ...saved?.commissions },
       books: { ...base.books, ...saved?.books },
     }

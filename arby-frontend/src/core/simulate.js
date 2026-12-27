@@ -4,6 +4,8 @@ import { GAME_LENGTH_MS } from './store.js'
 // Prices further apart than this say nothing about whether a bet would have held.
 const NEXT_CHECK_MS = 90 * 60_000
 
+const dayOf = (ms) => new Date(ms).toDateString()
+
 // 'held' if the same bets still made a profit at the next check, 'moved' if
 // not, 'unknown' if there was no later check soon enough before kick-off.
 function stillThere(arb, later, { now, commissions }) {
@@ -13,58 +15,87 @@ function stillThere(arb, later, { now, commissions }) {
   return stillProfitable(arb.legs, event, commissions) ? 'held' : 'moved'
 }
 
-// Replays price snapshots in order, saying yes to every arb the money allows.
-// `snapshots` is [{ at, events }]. Money is tied up until each game ends.
-export function simulate(snapshots, { startingMoney, minStake, commissions }) {
+const summary = (bets) => ({
+  bets: [...bets].sort((a, b) => a.at - b.at),
+  profit: bets.reduce((sum, b) => sum + b.profit, 0),
+  staked: bets.reduce((sum, b) => sum + b.risk, 0),
+  held: bets.filter((b) => b.next === 'held').length,
+  moved: bets.filter((b) => b.next === 'moved').length,
+  unknown: bets.filter((b) => b.next === 'unknown').length,
+})
+
+// Replays price snapshots, [{ at, events }], three ways:
+//   all        every game with an arb, once, ignoring how much money there is
+//   realistic  in the order they appeared, within the money and daily limit,
+//              leaving out arbs that had gone by the next check
+//   best       the highest profit percentages, picked with hindsight, within
+//              the same money and daily limit
+export function simulate(snapshots, { money, perBet, betsPerDay, minStake, commissions }) {
   const ordered = [...snapshots].sort((a, b) => a.at - b.at)
-  const bets = []
-  const taken = new Set()
-  const spotted = new Set()
   const games = new Set()
   let closest = null
   let anyLay = false
 
-  ordered.forEach((snapshot, i) => {
-    const { at, events } = snapshot
-    const options = { now: at, minStake, commissions }
-    const free = () =>
-      bets.reduce((sum, b) => sum + (b.endsAt <= at ? b.profit : -b.risk), startingMoney)
+  const arbsAt = (i, events, budget) => {
+    const options = { now: ordered[i].at, minStake, commissions, budget }
+    const found = findArbs(events, options)
+    const bets = found.arbs.map((arb) => ({
+      id: arb.event.id,
+      home: arb.event.home,
+      away: arb.event.away,
+      at: options.now,
+      endsAt: arb.event.start + GAME_LENGTH_MS,
+      legs: arb.legs,
+      risk: arb.risk,
+      profit: arb.profit,
+      margin: arb.margin,
+      next: stillThere(arb, ordered.slice(i + 1), options),
+    }))
+    return { bets, closest: found.closest }
+  }
 
+  const seen = ordered.map(({ events }, i) => {
     for (const event of events) {
       games.add(event.id)
       anyLay ||= event.exchanges.some((x) => Object.keys(x.lay).length > 0)
     }
-    const all = findArbs(events, { ...options, budget: startingMoney })
-    all.arbs.forEach((arb) => spotted.add(arb.event.id))
-    if (all.closest && (!closest || all.closest.margin > closest.margin)) closest = all.closest
+    const found = arbsAt(i, events, perBet)
+    if (found.closest && (!closest || found.closest.margin > closest.margin)) closest = found.closest
+    return found.bets
+  })
 
-    for (;;) {
-      const open = events.filter((e) => !taken.has(e.id))
-      const [arb] = findArbs(open, { ...options, budget: Math.max(0, free()) }).arbs
-      if (!arb) break
-      taken.add(arb.event.id)
-      bets.push({
-        id: arb.event.id,
-        home: arb.event.home,
-        away: arb.event.away,
-        at,
-        endsAt: arb.event.start + GAME_LENGTH_MS,
-        legs: arb.legs,
-        risk: arb.risk,
-        profit: arb.profit,
-        next: stillThere(arb, ordered.slice(i + 1), options),
-      })
+  const first = new Map()
+  const highest = new Map()
+  for (const bet of seen.flat()) {
+    if (!first.has(bet.id)) first.set(bet.id, bet)
+    if (!(highest.get(bet.id)?.margin >= bet.margin)) highest.set(bet.id, bet)
+  }
+
+  const realistic = []
+  const full = (list, at) => list.filter((b) => dayOf(b.at) === dayOf(at)).length >= betsPerDay
+  ordered.forEach(({ at, events }, i) => {
+    const tried = new Set(realistic.map((b) => b.id))
+    while (!full(realistic, at)) {
+      const free = realistic.reduce((sum, b) => sum + (b.endsAt <= at ? b.profit : -b.risk), money)
+      const open = events.filter((e) => !tried.has(e.id))
+      const [bet] = arbsAt(i, open, Math.max(0, Math.min(perBet, free))).bets
+      if (!bet) break
+      tried.add(bet.id)
+      if (bet.next !== 'moved') realistic.push(bet)
     }
   })
 
-  const total = (list) => list.reduce((sum, b) => sum + b.profit, 0)
+  const best = []
+  for (const bet of [...highest.values()].sort((a, b) => b.margin - a.margin)) {
+    const overlapping = best.filter((b) => b.at < bet.endsAt && bet.at < b.endsAt)
+    const tiedUp = overlapping.reduce((sum, b) => sum + b.risk, 0)
+    if (!full(best, bet.at) && tiedUp + bet.risk <= money) best.push(bet)
+  }
+
   return {
-    bets,
-    profit: total(bets),
-    heldProfit: total(bets.filter((b) => b.next === 'held')),
-    moved: bets.filter((b) => b.next === 'moved').length,
-    unknown: bets.filter((b) => b.next === 'unknown').length,
-    missed: [...spotted].filter((id) => !taken.has(id)).length,
+    all: summary([...first.values()]),
+    realistic: summary(realistic),
+    best: summary(best),
     games: games.size,
     checks: ordered.length,
     from: ordered[0]?.at ?? null,
