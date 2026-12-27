@@ -1,3 +1,5 @@
+import { outcomesOf } from './market.js'
+
 // Price checks as a spreadsheet file that can also be loaded back in.
 // One row per price: a game, an exchange, a side and a result.
 
@@ -52,7 +54,7 @@ export function fromCsv(text) {
     const events = checks.get(at)
     if (!events.has(r.game_id)) {
       const { sport, league, home, away } = r
-      const outcomes = sport.startsWith('soccer_') ? [home, 'Draw', away] : [home, away]
+      const outcomes = outcomesOf({ id: r.game_id, sport, home, away })
       events.set(r.game_id, { id: r.game_id, sport, league, home, away, start, outcomes, exchanges: [] })
     }
     const event = events.get(r.game_id)

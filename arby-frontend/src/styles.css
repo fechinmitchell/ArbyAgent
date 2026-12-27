@@ -55,7 +55,7 @@ main > * { flex: none; }
 main > [aria-live]:empty { display: none; }
 nav {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 6px 8px max(8px, env(safe-area-inset-bottom));
   border-top: 1px solid #ffffff2e;
 }
@@ -181,7 +181,17 @@ input {
 .hero h2.small { font-size: 28px; }
 progress { width: 100%; height: 10px; accent-color: var(--soft); }
 
-.limits { display: grid; gap: 12px; padding: 0 4px; }
+.limits { padding: 0 4px; }
+.limits summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; color: var(--soft); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.limits > div { margin-top: 12px; }
+.more { display: block; padding: 0; }
+.more summary { padding: 18px 20px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after { content: '+'; font-size: 24px; line-height: 1; color: var(--muted); }
+.more[open] summary::after { content: '\2212'; }
+.more > div { display: grid; gap: 12px; padding: 0 20px 20px; }
+.account { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+h3 { margin: 0; font-size: 18px; }
 .limits p { font-size: 14px; color: var(--soft); margin-bottom: 6px; }
 .plans { display: grid; gap: 8px; }
 .plans button {

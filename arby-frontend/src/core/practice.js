@@ -23,6 +23,7 @@ const GAMES = [
   },
   {
     home: 'Riverside', away: 'Old Quay',
+    paddypower: { back: [1.95, 3.5, 4.4] },
     betfair: { back: [1.8, 3.7, 4.9], lay: [1.82, 3.85, 5.1] },
     matchbook: { back: [1.79, 3.75, 4.8], lay: [1.81, 3.9, 5.0] },
   },
@@ -40,9 +41,9 @@ function toEvent(game, index, round, now, later = false) {
     away: game.away,
     start: now + (45 + index * 30) * MINUTE,
     outcomes,
-    exchanges: ['betfair', 'matchbook', 'smarkets']
+    exchanges: ['betfair', 'matchbook', 'smarkets', 'paddypower']
       .filter((key) => books[key])
-      .map((key) => ({ key, updated: now, back: side(books[key].back), lay: side(books[key].lay) })),
+      .map((key) => ({ key, updated: now, back: side(books[key].back), lay: books[key].lay ? side(books[key].lay) : {} })),
   }
 }
 

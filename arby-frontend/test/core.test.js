@@ -143,7 +143,9 @@ describe('feed', () => {
       asked = new URL(url)
       return reply(raw, 200, { 'x-requests-remaining': '497' })()
     })
-    expect(asked.searchParams.get('bookmakers')).toBe('betfair_ex_eu,matchbook,smarkets')
+    expect(asked.searchParams.get('bookmakers')).toMatch(/^betfair_ex_eu,matchbook,smarkets,paddypower/)
+    // Eleven or more would cost twice as much.
+    expect(asked.searchParams.get('bookmakers').split(',')).toHaveLength(10)
     expect(asked.searchParams.get('commenceTimeFrom')).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/)
     expect(result.creditsLeft).toBe(497)
   })

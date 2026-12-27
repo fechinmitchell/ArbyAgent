@@ -9,6 +9,20 @@ export const EXCHANGES = {
   smarkets: { name: 'Smarkets', commission: 0.02 },
 }
 
+// Ordinary bookmakers. They take no commission and can't be bet against here.
+export const BOOKMAKERS = {
+  paddypower: 'Paddy Power',
+  boylesports: 'BoyleSports',
+  ladbrokes: 'Ladbrokes',
+  williamhill: 'William Hill',
+  betway: 'Betway',
+  unibet: 'Unibet',
+  sport888: '888sport',
+}
+
+export const siteName = (key) => EXCHANGES[key]?.name ?? BOOKMAKERS[key] ?? key
+const feeAt = (commissions, key) => commissions[key] ?? 0
+
 // Real gaps between exchanges are small. Anything above this is almost
 // certainly a wrong price or two different markets matched together.
 export const MAX_BELIEVABLE_MARGIN = 0.1
@@ -33,7 +47,7 @@ export function profitByOutcome(legs, outcomes, commissions) {
       }
       const total = Object.entries(net).reduce(
         (sum, [exchange, amount]) =>
-          sum + (amount > 0 ? amount * (1 - commissions[exchange]) : amount),
+          sum + (amount > 0 ? amount * (1 - feeAt(commissions, exchange)) : amount),
         0,
       )
       return [winner, Math.floor(total + 1e-6)]
@@ -51,12 +65,12 @@ function weights(legs, commissions) {
   if (legs.length === 2 && legs[1].side === 'lay') {
     const [back, lay] = legs
     const ratio =
-      afterCommission(back.odds, commissions[back.exchange]) /
-      (lay.odds - commissions[lay.exchange])
+      afterCommission(back.odds, feeAt(commissions, back.exchange)) /
+      (lay.odds - feeAt(commissions, lay.exchange))
     const outlay = 1 + ratio * (lay.odds - 1)
     return [1 / outlay, ratio / outlay]
   }
-  const inverse = legs.map((leg) => 1 / afterCommission(leg.odds, commissions[leg.exchange]))
+  const inverse = legs.map((leg) => 1 / afterCommission(leg.odds, feeAt(commissions, leg.exchange)))
   const sum = inverse.reduce((a, b) => a + b, 0)
   return inverse.map((value) => value / sum)
 }
@@ -68,12 +82,35 @@ function stakeLegs(legs, budget, commissions) {
   }))
 }
 
-// Every way to cover all results of one event across at least two exchanges.
-function candidates(event) {
+// Money in per unit paid back, before any saving from netting commission
+// within one exchange. Under 1 is a profit.
+function cost(legs, commissions) {
+  const [first, second] = legs
+  if (second.side !== 'lay')
+    return legs.reduce((sum, leg) => sum + 1 / afterCommission(leg.odds, feeAt(commissions, leg.exchange)), 0)
+  return (
+    1 / afterCommission(first.odds, feeAt(commissions, first.exchange)) +
+    (second.odds - 1) / (second.odds - feeAt(commissions, second.exchange))
+  )
+}
+
+// Netting can save a little more than `cost` says, so near misses get a full look.
+const NEARLY = 1.03
+const ALWAYS_TRY = 3
+const BEST_BOOKMAKERS = 2
+
+// The ways worth trying to cover all results of one event across at least two
+// sites. With `using: 'bookmakers'`, every one includes a bookmaker.
+function candidates(event, { commissions, using = 'exchanges' }) {
   const found = []
-  const quotes = (side, outcome) =>
+  const quotes = (side, outcome) => {
+    const all = allQuotes(side, outcome)
+    const bookmakers = all.filter((q) => !EXCHANGES[q.exchange]).sort((a, b) => b.odds - a.odds)
+    return [...all.filter((q) => EXCHANGES[q.exchange]), ...bookmakers.slice(0, BEST_BOOKMAKERS)]
+  }
+  const allQuotes = (side, outcome) =>
     event.exchanges
-      .filter((x) => x[side][outcome])
+      .filter((x) => x[side][outcome] && (EXCHANGES[x.key] || (using === 'bookmakers' && BOOKMAKERS[x.key])))
       .map((x) => ({
         exchange: x.key,
         side,
@@ -99,7 +136,11 @@ function candidates(event) {
   for (const legs of combine(event.outcomes)) {
     if (new Set(legs.map((leg) => leg.exchange)).size > 1) found.push(legs)
   }
-  return found
+  const ranked = found
+    .filter((legs) => using === 'exchanges' || legs.some((leg) => BOOKMAKERS[leg.exchange]))
+    .map((legs) => ({ legs, cost: cost(legs, commissions) }))
+    .sort((a, b) => a.cost - b.cost)
+  return ranked.filter((c, i) => i < ALWAYS_TRY || c.cost < NEARLY).map((c) => c.legs)
 }
 
 function evaluate(event, legs, { budget, commissions, minStake }) {
@@ -127,7 +168,7 @@ function evaluate(event, legs, { budget, commissions, minStake }) {
 
 // The best option for one event, or null when it can't be compared.
 export function bestForEvent(event, options) {
-  const all = candidates(event).map((legs) => evaluate(event, legs, options))
+  const all = candidates(event, options).map((legs) => evaluate(event, legs, options))
   if (!all.length) return null
   const byMargin = [...all].sort((a, b) => b.margin - a.margin)
   const usable = all

@@ -21,8 +21,8 @@ export function pastTimes(days, now) {
 }
 
 // The most a run can cost. Leagues with no games at a given time are free.
-export const pastCost = (days, leagues, now) =>
-  pastTimes(days, now).length * leagues.length * CREDITS_PER_REQUEST
+export const pastCost = (days, leagueCount, now) =>
+  pastTimes(days, now).length * leagueCount * CREDITS_PER_REQUEST
 
 // Downloads one snapshot per hour. Whatever arrived before a problem or a
 // cancel is kept, because it has already been paid for.

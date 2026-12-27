@@ -103,7 +103,7 @@ describe('past prices', () => {
     expect(times.length).toBeLessThanOrEqual(7 * 14 + 1)
     expect(Math.max(...times)).toBeLessThan(NOW)
     expect(times.every((t) => new Date(t).getHours() >= 9 && new Date(t).getHours() <= 22)).toBe(true)
-    expect(pastCost(7, leagues, NOW)).toBe(times.length * 20)
+    expect(pastCost(7, leagues.length, NOW)).toBe(times.length * 20)
   })
 
   it('asks for each hour and league once and merges leagues', async () => {

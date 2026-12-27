@@ -14,7 +14,10 @@ export const defaults = () => ({
   startingMoney: 1000,
   minStake: 200,
   commissions: Object.fromEntries(Object.entries(EXCHANGES).map(([k, x]) => [k, x.commission])),
+  autoLeagues: true,
   leagues: DEFAULT_LEAGUES,
+  goals: false,
+  alerts: false,
   sim: { money: 1000, perBet: 1000, betsPerDay: 5 },
   accounts: [],
   round: 0,
@@ -27,8 +30,11 @@ export function load(storage) {
     storage ??= globalThis.localStorage
     const saved = JSON.parse(storage.getItem(STORAGE_KEY))
     const base = defaults()
+    // Before there was an automatic choice, someone who changed the leagues meant it.
+    const picked = saved?.leagues && saved.leagues.join() !== DEFAULT_LEAGUES.join()
     return {
       ...base,
+      autoLeagues: !picked,
       ...saved,
       sim: { ...base.sim, ...saved?.sim },
       commissions: { ...base.commissions, ...saved?.commissions },
@@ -91,6 +97,7 @@ export function placeBet(state, arb, now) {
     home: event.home,
     away: event.away,
     league: event.league,
+    sport: event.sport,
     start: event.start,
     endsAt: state.mode === 'practice' ? now + PRACTICE_GAME_MS : event.start + GAME_LENGTH_MS,
     legs,
