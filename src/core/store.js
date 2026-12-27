@@ -19,8 +19,10 @@ export const defaults = () => ({
   books: { practice: emptyBook(), real: emptyBook() },
 })
 
-export function load(storage = globalThis.localStorage) {
+// Reading localStorage itself throws when a browser blocks it, so it stays inside `try`.
+export function load(storage) {
   try {
+    storage ??= globalThis.localStorage
     const saved = JSON.parse(storage.getItem(STORAGE_KEY))
     const base = defaults()
     return {
@@ -34,8 +36,9 @@ export function load(storage = globalThis.localStorage) {
   }
 }
 
-export function save(state, storage = globalThis.localStorage) {
+export function save(state, storage) {
   try {
+    storage ??= globalThis.localStorage
     storage.setItem(STORAGE_KEY, JSON.stringify(state))
     return true
   } catch {
