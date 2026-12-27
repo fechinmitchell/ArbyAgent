@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { findArbs, recheck } from './core/arb.js'
 import { fetchEvent, fetchPrices } from './core/feed.js'
 import { practicePrices, practiceRecheck } from './core/practice.js'
+import { addCheck } from './core/records.js'
 import { addGone, addSpotted, load, placeBet, save, wallet } from './core/store.js'
 import { euro } from './format.js'
 import Bets from './views/Bets.jsx'
 import Finder from './views/Finder.jsx'
 import Settings from './views/Settings.jsx'
+import Simulate from './views/Simulate.jsx'
 
-const TABS = { find: 'Find', bets: 'My bets', settings: 'Settings' }
+const TABS = { find: 'Find', simulate: 'Simulate', bets: 'My bets', settings: 'Settings' }
 
 const optionsFor = (state, now) => ({
   now,
@@ -72,6 +74,7 @@ export default function App() {
       if (mine !== session.current) return
       const at = Date.now()
       setNow(at)
+      if (!practice) addCheck({ at, events: result.events })
       setScan({ events: result.events, at, skipped: [] })
       setState((s) => {
         const next = { ...s, round, creditsLeft: result.creditsLeft ?? s.creditsLeft }
@@ -162,6 +165,18 @@ export default function App() {
               skip(current.event.id)
             }}
             onSettings={() => setTab('settings')}
+          />
+        )}
+        {tab === 'simulate' && (
+          <Simulate
+            {...{ state, now }}
+            onCredits={(creditsLeft) =>
+              creditsLeft != null && setState((s) => ({ ...s, creditsLeft }))
+            }
+            onAddKey={() => {
+              change({ mode: 'real' })
+              setTab('settings')
+            }}
           />
         )}
         {tab === 'bets' && <Bets {...{ state, money, now, practice }} />}

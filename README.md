@@ -14,6 +14,19 @@ and the key is sent only to The Odds API.
 Vercel publishes `master` at [arby-agent.vercel.app](https://arby-agent.vercel.app). On an iPhone, open it in Safari and
 choose **Share > Add to Home Screen**.
 
+## Simulate
+
+The Simulate tab replays real prices and says yes to every arb the money allows.
+
+- **Today** and **My checks** use the price checks made on this device. They work with a free key.
+- **Past days** downloads one snapshot an hour, 9am to 10pm, from The Odds API's historical prices. That needs a paid
+  plan and costs 10 credits per league per hour, so a week of three leagues is about 2,900. Changing the money or fees
+  afterwards costs nothing.
+- **Example** is made up, to show the screen.
+
+It can't show whether both bets would have been accepted. The nearest it gets is saying whether each arb was still
+there at the next check.
+
 ## Develop
 
 ```
@@ -30,6 +43,9 @@ npm run build
 | `arby-frontend/src/core/feed.js` | Reads exchange prices from The Odds API |
 | `arby-frontend/src/core/practice.js` | Made-up prices for practice mode |
 | `arby-frontend/src/core/store.js` | Pretend money and saved settings |
+| `arby-frontend/src/core/simulate.js` | Replays saved prices for the Simulate tab |
+| `arby-frontend/src/core/history.js` | Downloads past prices and works out the cost |
+| `arby-frontend/src/core/records.js` | Saves price checks on the device |
 | `arby-frontend/src/views/` | The screens |
 
 ## How it decides

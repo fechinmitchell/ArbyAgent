@@ -164,6 +164,16 @@ export function findArbs(events, { now, ...options }) {
   return result
 }
 
+// Whether these exact bets would still make a profit at another set of prices.
+export function stillProfitable(legs, event, commissions) {
+  const quotes = legs.map((leg) => {
+    const quote = event.exchanges.find((x) => x.key === leg.exchange)?.[leg.side][leg.outcome]
+    return quote && { ...leg, odds: quote.odds }
+  })
+  if (!quotes.every(Boolean)) return false
+  return worstProfit(stakeLegs(quotes, 10_000_000, commissions), event.outcomes, commissions) > 0
+}
+
 // Compares what the user said yes to with the prices a moment later.
 export function recheck(shown, freshEvent, options) {
   const latest = freshEvent ? findArbs([freshEvent], options).arbs[0] : null
