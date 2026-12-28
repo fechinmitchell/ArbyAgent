@@ -189,8 +189,10 @@ export const isArb = (option) =>
   option.profit > 0 &&
   option.margin <= MAX_BELIEVABLE_MARGIN
 
+// `options` has the best one for every event that could be compared, arb or not.
+// `stale` counts events left out only because their prices were too old.
 export function findArbs(events, { now, ...options }) {
-  const result = { arbs: [], needMoreMoney: [], suspicious: 0, compared: 0, closest: null }
+  const result = { arbs: [], needMoreMoney: [], options: [], suspicious: 0, stale: 0, compared: 0, closest: null }
   for (const event of events) {
     if (event.start <= now + KICKOFF_BUFFER_MS) continue
     const fresh = {
@@ -198,8 +200,12 @@ export function findArbs(events, { now, ...options }) {
       exchanges: event.exchanges.filter((x) => now - x.updated <= MAX_PRICE_AGE_MS),
     }
     const best = bestForEvent(fresh, options)
-    if (!best) continue
+    if (!best) {
+      if (fresh.exchanges.length < event.exchanges.length && bestForEvent(event, options)) result.stale += 1
+      continue
+    }
     result.compared += 1
+    result.options.push(best)
     if (best.margin > MAX_BELIEVABLE_MARGIN) result.suspicious += 1
     else if (isArb(best)) result.arbs.push(best)
     else {

@@ -1,4 +1,4 @@
-import { BOOKMAKERS, findArbs, stillProfitable } from './arb.js'
+import { BOOKMAKERS, findArbs, MAX_BELIEVABLE_MARGIN, stillProfitable } from './arb.js'
 import { gameOf, KINDS, kindOf } from './market.js'
 import { sportName } from './rules.js'
 import { GAME_LENGTH_MS } from './store.js'
@@ -26,32 +26,35 @@ const summary = (bets) => ({
   unknown: bets.filter((b) => b.next === 'unknown').length,
 })
 
-// What each sport and kind of bet turned up, most arbs first. `differ` counts
-// games that only looked like arbs between sites that may settle them differently.
-function tally(ordered, bets, options) {
+// What each sport and kind of bet turned up, most arbs first. `best` is the
+// nearest it got, which is negative when every option would have lost.
+// `differ` counts games that only looked like arbs between sites that may
+// settle them differently.
+function tally(ordered, compared, bets, options) {
   const rows = new Map()
   const rowFor = (event) => {
     const name = `${sportName(event.sport)}, ${KINDS[kindOf(event)]}`
-    if (!rows.has(name)) rows.set(name, { name, games: new Set(), arbs: 0, best: 0, differ: new Set() })
+    if (!rows.has(name)) rows.set(name, { name, games: new Set(), arbs: 0, best: -Infinity, differ: new Set() })
     return rows.get(name)
   }
   for (const { at, events } of ordered) {
-    for (const event of events) if (event.exchanges.length > 1) rowFor(event).games.add(gameOf(event))
     for (const arb of findArbs(events, { ...options, now: at, rulesDiffer: true }).arbs)
       rowFor(arb.event).differ.add(arb.event.id)
   }
-  for (const bet of bets) {
-    const row = rowFor(bet)
-    row.arbs += 1
-    row.best = Math.max(row.best, bet.margin)
+  for (const { event, margin } of compared) {
+    const row = rowFor(event)
+    row.games.add(gameOf(event))
+    if (margin <= MAX_BELIEVABLE_MARGIN) row.best = Math.max(row.best, margin)
   }
+  for (const bet of bets) rowFor(bet).arbs += 1
   return [...rows.values()]
     .map((row) => ({ ...row, games: row.games.size, differ: row.differ.size }))
     .sort((a, b) => b.arbs - a.arbs || b.differ - a.differ || b.games - a.games)
 }
 
 // Replays price snapshots, [{ at, events }], three ways:
-//   all        every game with an arb, once, ignoring how much money there is
+//   all        every game with an arb, once, with a bigger stake than `perBet`
+//              where the smallest bet allowed calls for it
 //   realistic  in the order they appeared, within the money and daily limit,
 //              leaving out arbs that had gone by the next check
 //   best       the highest profit percentages, picked with hindsight, within
@@ -66,7 +69,7 @@ export function simulate(snapshots, { money, perBet, betsPerDay, minStake, commi
   const arbsAt = (i, events, budget) => {
     const options = { now: ordered[i].at, minStake, commissions, budget, using }
     const found = findArbs(events, options)
-    const bets = found.arbs.map((arb) => ({
+    const toBet = (arb) => ({
       id: arb.event.id,
       sport: arb.event.sport,
       home: arb.event.home,
@@ -78,10 +81,14 @@ export function simulate(snapshots, { money, perBet, betsPerDay, minStake, commi
       profit: arb.profit,
       margin: arb.margin,
       next: stillThere(arb, ordered.slice(i + 1), options),
-    }))
-    return { bets, closest: found.closest }
+    })
+    return { ...found, compared: found.options, settings: options, bets: found.arbs.map(toBet), toBet }
   }
 
+  const compared = []
+  let stale = 0
+  let suspicious = 0
+  const affordable = []
   const seen = ordered.map(({ events }, i) => {
     for (const event of events) {
       games.add(gameOf(event))
@@ -90,13 +97,20 @@ export function simulate(snapshots, { money, perBet, betsPerDay, minStake, commi
     }
     const found = arbsAt(i, events, perBet)
     if (found.closest && (!closest || found.closest.margin > closest.margin)) closest = found.closest
-    return found.bets
+    compared.push(...found.compared)
+    stale += found.stale
+    suspicious += found.suspicious
+    affordable.push(...found.bets)
+    const dearer = found.needMoreMoney.flatMap(
+      ({ event, budgetNeeded }) => findArbs([event], { ...found.settings, budget: budgetNeeded }).arbs,
+    )
+    return [...found.bets, ...dearer.map(found.toBet)]
   })
 
   const first = new Map()
   const highest = new Map()
-  for (const bet of seen.flat()) {
-    if (!first.has(bet.id)) first.set(bet.id, bet)
+  for (const bet of seen.flat()) if (!first.has(bet.id)) first.set(bet.id, bet)
+  for (const bet of affordable) {
     if (!(highest.get(bet.id)?.margin >= bet.margin)) highest.set(bet.id, bet)
   }
 
@@ -125,8 +139,11 @@ export function simulate(snapshots, { money, perBet, betsPerDay, minStake, commi
     all: summary([...first.values()]),
     realistic: summary(realistic),
     best: summary(best),
-    kinds: tally(ordered, [...highest.values()], { minStake, commissions, using, budget: perBet }),
+    kinds: tally(ordered, compared, [...first.values()], { minStake, commissions, using, budget: perBet }),
     games: games.size,
+    gamesCompared: new Set(compared.map((option) => gameOf(option.event))).size,
+    stale,
+    suspicious,
     checks: ordered.length,
     from: ordered[0]?.at ?? null,
     to: ordered.at(-1)?.at ?? null,

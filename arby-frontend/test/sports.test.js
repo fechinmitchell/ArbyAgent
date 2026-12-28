@@ -185,7 +185,7 @@ describe('where the arbs are', () => {
     expect(run.all.bets).toHaveLength(1)
     expect(run.kinds).toMatchObject([
       { name: 'Tennis, who wins', games: 1, arbs: 1, differ: 0 },
-      { name: 'Cricket, who wins', games: 1, arbs: 0, differ: 1 },
+      { name: 'Cricket, who wins', games: 0, arbs: 0, differ: 1 },
     ])
   })
 })

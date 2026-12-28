@@ -41,7 +41,7 @@ so Irish prices may differ.
 
 The Simulate tab replays real prices and compares three sets of bets:
 
-- **Every one found**: each game with an arb, once, however much money it would take.
+- **Every one found**: each bet with an arb, once, with a bigger stake than yours where the smallest bet allowed needs it.
 - **Realistic**: in the order they appeared, within your money, stake and daily limit. Money is tied up until each game
   ends, and arbs that had gone by the next check are left out.
 - **Best priced**: the highest profit percentages within the same limits, picked with hindsight.
