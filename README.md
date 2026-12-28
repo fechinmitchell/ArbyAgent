@@ -20,7 +20,7 @@ Every league in season at The Odds API, in football, basketball, American footba
 MMA, boxing, Aussie rules, cricket, baseball and lacrosse. It looks at who wins and, where the sites settle them the
 same way, over/unders and handicaps. Tournament winners, politics and player bets are left out.
 
-One league and one kind of bet costs 1 credit, so a free key can't check everything every time. Each check takes the
+One league and one kind of bet costs 1 credit for ten sites, so a free key can't check everything every time. Each check takes the
 next 3 in turn, starting with whatever was checked longest ago. Looking up what is on is free. In **Simulate**,
 **Check every sport at once** shows what a full check would cost before running it. In **Settings > Games to check** you
 can pick leagues yourself.
@@ -32,10 +32,32 @@ sport, from Betfair's and Smarkets' own rules pages (read 27 December 2026). Mat
 it is only used where an unusual finish can't matter, such as football and basketball. Pairs that may settle differently,
 such as tennis at a bookmaker, or any cricket or baseball, never count as arbs. Simulate shows how many there were.
 
-Seven bookmakers (Paddy Power, BoyleSports, Ladbrokes, William Hill, Betway, Unibet and 888sport) are read in the same
-request, because The Odds API charges the same for up to ten sites. They are used in the Simulate tab only, under
-**With bookmakers**, because bookmakers can limit or close accounts that arb. The feed's prices are for their UK sites,
-so Irish prices may differ.
+### Which sites
+
+Three exchanges and twelve bookmakers. All are licensed to take bets from people in Ireland:
+
+| Sites | Cost |
+| --- | --- |
+| Betfair, Matchbook, Smarkets, Paddy Power, BoyleSports, Ladbrokes, William Hill, Betway, Unibet, 888sport | 1 credit for a league and a kind of bet |
+| The same, plus Betfair Sportsbook, Sky Bet, BetVictor, Coral and LiveScore Bet | 2 credits, because The Odds API charges in tens |
+
+Choose between them in **Simulate > Today**. Everything else, including the Find tab and automatic checks, uses the first
+ten. Bookmakers are used in the Simulate tab only, under **With bookmakers**, because they can limit or close accounts
+that arb. The feed's prices are for their UK sites, so Irish prices may differ.
+
+Since 1 July 2026 a betting site needs a licence from the Gambling Regulatory Authority of Ireland (GRAI) to take bets
+from Ireland. Checked on 28 December 2026 against published copies of the
+[GRAI register](https://www.grai.ie/register), because the register itself couldn't be opened from here. Betfair, Sky Bet,
+Coral and LiveScore Bet also say on their own sites that they take customers in the Republic of Ireland. BetVictor's and
+Matchbook's own terms couldn't be read. Licences change, so check before opening an account.
+
+Left out of the feed's other sites:
+
+- No Irish licence found: Betfred (paused in Ireland since June 2026), LeoVegas (closed its Irish sportsbook), 1xBet
+  (applying), Casumo, Grosvenor, Virgin Bet, Betano, Pinnacle, Marathonbet and the rest.
+- Versions for another country, such as NetBet France, bwin Germany and Interwetten Germany, even though those companies
+  have an Irish licence.
+- bet365, which has an Irish licence, but the feed only carries its Australian site.
 
 ## Simulate
 

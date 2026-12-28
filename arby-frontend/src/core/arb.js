@@ -12,6 +12,8 @@ export const EXCHANGES = {
 }
 
 // Ordinary bookmakers. They take no commission and can't be bet against here.
+// Every site here is licensed to take bets from people in Ireland. The README
+// says how that was checked, and which sites were left out.
 export const BOOKMAKERS = {
   paddypower: 'Paddy Power',
   boylesports: 'BoyleSports',
@@ -20,6 +22,11 @@ export const BOOKMAKERS = {
   betway: 'Betway',
   unibet: 'Unibet',
   sport888: '888sport',
+  betfairsportsbook: 'Betfair Sportsbook',
+  skybet: 'Sky Bet',
+  betvictor: 'BetVictor',
+  coral: 'Coral',
+  livescorebet: 'LiveScore Bet',
 }
 
 export const siteName = (key) => EXCHANGES[key]?.name ?? BOOKMAKERS[key] ?? key
