@@ -136,6 +136,7 @@ npm run build
 | Path | What it does |
 | --- | --- |
 | `arby-frontend/src/core/arb.js` | Finds arbs, works out stakes, settles profit after commission |
+| `arby-frontend/src/core/safety.js` | The checks before a bet, the order to place it in, and closing off |
 | `arby-frontend/src/core/feed.js` | Reads exchange prices from The Odds API |
 | `arby-frontend/src/core/market.js` | The kinds of bet, and what to call them |
 | `arby-frontend/src/core/rules.js` | Which sites settle each sport the same way |
@@ -153,12 +154,31 @@ npm run build
 
 - An arb is either a bet on a result at one exchange and against it at another, or a bet on every result across at
   least two exchanges. The profit shown is the worst case after commission, rounded down.
-- Tapping yes fetches the price again. If it got worse, nothing is placed and you're asked again.
 - Pretend money is tied up until three hours after kick-off, as it would be for real.
 - Left out: started games, prices over three minutes old, football without a draw price, and margins over 10%,
   which are nearly always wrong prices.
 - Over/under lines that can tie, such as 3 goals, are left out because the stakes come back.
 - Prices with a draw are never mixed with prices without one.
+
+## Safety checks
+
+An arb is only safe once every bet in it is accepted. `src/core/safety.js` handles the gap in between.
+
+**Before a bet.** Tapping yes gets the prices again, for 1 credit, and repeats every check: still an arb after fees, enough
+money available on each side, sites that settle it the same way, and a margin that isn't too good to be true. If the feed
+doesn't say how much is available, Arby leaves it. There must also be a price to close off whatever is placed first.
+
+**While betting.** The bet with the least money behind it goes first, and each one waits for the one before. If one is
+refused, Arby places the opposite bet at the same site for whatever was accepted, which fixes a small loss.
+
+**Overall.** Both sides together are at most €10, and you can never be more than €5 down. To keep that true even if a
+close-off fails as well, whatever is placed before the last bet can't risk more than what is left of the €5. So Arby stops
+once less than the smallest bet is left, which can be at about €3 down. Both limits are in **Settings > Money and fees**.
+
+In practice mode, **Last bet refused** shows this happening, with a price move made large on purpose. With real prices the
+bets are still pretend and always count as accepted, because nothing in the feed says whether a site would refuse.
+
+Not covered: a site cancelling an accepted bet later, for example because its price was a mistake.
 
 ## What it assumes
 

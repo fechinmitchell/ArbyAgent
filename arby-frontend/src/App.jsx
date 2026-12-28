@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { findArbs, recheck } from './core/arb.js'
+import { findArbs } from './core/arb.js'
 import { updateAlerts } from './core/alerts.js'
 import { chooseJobs, failureNotice, markChecked } from './core/coverage.js'
 import { fetchEvent, fetchPrices } from './core/feed.js'
-import { practicePrices, practiceRecheck } from './core/practice.js'
+import { practiceBadMove, practicePrices, practiceRecheck } from './core/practice.js'
 import { addChecks } from './core/records.js'
-import { addGone, addSpotted, load, placeBet, save, wallet } from './core/store.js'
+import { allowance, carryOut, hasStopped, makeSafe, recheck } from './core/safety.js'
+import { addGone, addSpotted, load, placeBet, placeClosed, save, wallet } from './core/store.js'
 import { euro } from './format.js'
 import Bets from './views/Bets.jsx'
 import Finder from './views/Finder.jsx'
@@ -16,7 +17,8 @@ const TABS = { find: 'Find', simulate: 'Simulate', bets: 'Bets', settings: 'Sett
 
 const optionsFor = (state, now) => ({
   now,
-  budget: Math.max(0, wallet(state, now).free),
+  budget: Math.max(0, Math.min(wallet(state, now).free, state.maxBet)),
+  allowed: allowance(state.books[state.mode].bets, state.stopAt),
   minStake: state.minStake,
   commissions: state.commissions,
 })
@@ -31,6 +33,8 @@ export default function App() {
   const [notice, setNotice] = useState(null)
   // An arb whose price moved, shown again at its new price.
   const [updated, setUpdated] = useState(null)
+  // Practice only: pretend the second bet is refused.
+  const [failing, setFailing] = useState(false)
   // Answers that arrive after the user has moved on are dropped.
   const session = useRef(0)
 
@@ -54,9 +58,12 @@ export default function App() {
   const practice = state.mode === 'practice'
   const money = wallet(state, now)
 
-  const found = scan && findArbs(scan.events, { ...optionsFor(state, now), now: scan.at })
-  const queue = found ? found.arbs.filter((arb) => !scan.skipped.includes(arb.event.id)) : []
-  const current = updated ?? queue[0] ?? null
+  const options = optionsFor(state, now)
+  const stopped = hasStopped(options)
+  const found = scan && findArbs(scan.events, { ...options, now: scan.at })
+  const waiting = found ? found.arbs.filter((arb) => !scan.skipped.includes(arb.event.id)) : []
+  const queue = stopped ? [] : waiting.map((arb) => makeSafe(arb, { ...options, now: scan.at })).filter(Boolean)
+  const current = stopped ? null : (updated ?? queue[0] ?? null)
 
   function forgetScan() {
     session.current += 1
@@ -101,7 +108,7 @@ export default function App() {
       setState((s) => {
         const next = { ...s, round, creditsLeft: result.creditsLeft ?? s.creditsLeft }
         // Counted against the full starting money, so results don't depend on what's tied up.
-        const options = { ...optionsFor(next, at), budget: next.startingMoney }
+        const options = { ...optionsFor(next, at), budget: Math.min(next.startingMoney, next.maxBet) }
         return addSpotted(next, findArbs(result.events, options).arbs, at)
       })
       const failure = failureNotice(result.failed)
@@ -128,18 +135,35 @@ export default function App() {
         : await fetchEvent({ key: state.oddsKey, event: arb.event })
       if (mine !== session.current) return
       const at = Date.now()
-      const answer = recheck(arb, fresh.event, optionsFor(state, at))
+      const checks = optionsFor(state, at)
+      const answer = recheck(arb, fresh.event, checks)
       const credited = { ...state, creditsLeft: fresh.creditsLeft ?? state.creditsLeft }
       setNow(at)
 
       if (answer.status === 'ok') {
-        setState(placeBet(credited, answer.arb, at))
-        skip(arb.event.id)
-        setNotice({
-          tone: 'good',
-          title: `Pretend bets placed. ${euro(answer.arb.profit)} locked in.`,
-          body: `${arb.event.home} v ${arb.event.away}. Your money comes back when the game ends.`,
+        // Real prices can't say whether a site would have refused, so only practice bets fail.
+        const fails = practice && failing
+        const result = carryOut(answer.arb, {
+          ...checks,
+          accepts: (_, i) => !(fails && i === answer.arb.legs.length - 1),
+          event: fails ? practiceBadMove(fresh.event) : fresh.event,
         })
+        skip(arb.event.id)
+        if (result.status === 'closed') {
+          setState(placeClosed(credited, answer.arb, result, at))
+          setNotice({
+            tone: 'bad',
+            title: `The last bet was refused. Closing off cost ${euro(-result.profit)}.`,
+            body: 'Arby cancelled out what was already placed, so the game can\'t cost you any more.',
+          })
+        } else {
+          setState(placeBet(credited, answer.arb, at))
+          setNotice({
+            tone: 'good',
+            title: `Pretend bets placed. ${euro(answer.arb.profit)} locked in.`,
+            body: `${arb.event.home} v ${arb.event.away}. Your money comes back when the game ends.`,
+          })
+        }
       } else if (answer.status === 'changed') {
         setState(credited)
         setUpdated(answer.arb)
@@ -153,8 +177,8 @@ export default function App() {
         skip(arb.event.id)
         setNotice({
           tone: 'bad',
-          title: 'Too late, the price moved.',
-          body: 'Nothing was placed and you lost nothing. This happens a lot in real life too.',
+          title: 'Too late, it no longer passes the checks.',
+          body: 'The price moved, so nothing was placed and you lost nothing. This happens a lot in real life too.',
         })
       }
     } catch (error) {
@@ -179,7 +203,10 @@ export default function App() {
         {tab === 'find' && (
           <Finder
             {...{ state, practice, money, now, scan, found, current, busy, notice }}
+            {...{ stopped, failing }}
+            unsafe={waiting.length - queue.length}
             left={queue.length}
+            onFailing={setFailing}
             onScan={runScan}
             onYes={() => sayYes(current)}
             onNo={() => {

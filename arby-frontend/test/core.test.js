@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { bestForEvent, findArbs, profitByOutcome, recheck, totalRisk } from '../src/core/arb.js'
+import { bestForEvent, findArbs, profitByOutcome, totalRisk } from '../src/core/arb.js'
 import { fetchPrices, parseResult } from '../src/core/feed.js'
 import { practicePrices, practiceRecheck } from '../src/core/practice.js'
+import { makeSafe, recheck } from '../src/core/safety.js'
 import { addSpotted, defaults, load, placeBet, PRACTICE_GAME_MS, wallet } from '../src/core/store.js'
 
 const NOW = 1_800_000_000_000
@@ -89,22 +90,28 @@ describe('findArbs', () => {
 })
 
 describe('recheck', () => {
+  const checks = { ...options, allowed: 500 }
   it('spots a price that moved away, and passes one that held', () => {
     const events = practicePrices(1, NOW)
     const statuses = Object.fromEntries(
-      findArbs(events, options).arbs.map((arb) => [
+      findArbs(events, options).arbs.map((arb) => makeSafe(arb, checks)).map((arb) => [
         arb.event.home,
-        recheck(arb, practiceRecheck(arb.event, NOW), options).status,
+        recheck(arb, practiceRecheck(arb.event, NOW), checks).status,
       ]),
     )
     expect(statuses).toEqual({ 'Harbour Town': 'ok', 'Milltown Rovers': 'ok', Eastfield: 'gone' })
   })
 
   it('asks again when the arb is still there but worse', () => {
-    const at = (odds) => twoWay(exchange('betfair', { A: odds, B: 1.8 }), exchange('matchbook', { A: 2, B: 2 }))
-    const shown = findArbs([at(2.25)], options).arbs[0]
-    expect(recheck(shown, at(2.2), options).status).toBe('changed')
-    expect(recheck(shown, null, options).status).toBe('gone')
+    const deep = (x) => ({ ...x, ...Object.fromEntries(['back', 'lay'].map((side) => [side, Object.fromEntries(Object.entries(x[side]).map(([k, q]) => [k, { ...q, size: 50_000 }]))])) })
+    const at = (odds) =>
+      twoWay(
+        deep(exchange('betfair', { A: odds, B: 1.8 }, { A: 2.3, B: 1.85 })),
+        deep(exchange('matchbook', { A: 2, B: 2 }, { A: 2.1, B: 2.1 })),
+      )
+    const shown = makeSafe(findArbs([at(2.25)], options).arbs[0], checks)
+    expect(recheck(shown, at(2.2), checks).status).toBe('changed')
+    expect(recheck(shown, null, checks).status).toBe('gone')
   })
 })
 

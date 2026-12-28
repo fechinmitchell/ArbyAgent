@@ -233,12 +233,3 @@ export function stillProfitable(legs, event, commissions) {
   if (!quotes.every(Boolean)) return false
   return worstProfit(stakeLegs(quotes, 10_000_000, commissions), event.outcomes, commissions) > 0
 }
-
-// Compares what the user said yes to with the prices a moment later.
-export function recheck(shown, freshEvent, options) {
-  const latest = freshEvent ? findArbs([freshEvent], options).arbs[0] : null
-  if (!latest) return { status: 'gone' }
-  const plan = (arb) => arb.legs.map((l) => `${l.exchange}/${l.side}/${l.outcome}`).join()
-  const asGood = latest.profit >= shown.profit && plan(latest) === plan(shown)
-  return { status: asGood ? 'ok' : 'changed', arb: latest }
-}

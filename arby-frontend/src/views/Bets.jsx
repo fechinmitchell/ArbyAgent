@@ -36,10 +36,13 @@ export default function Bets({ state, money, now, practice }) {
                 </strong>
                 {marketName(bet) && <span className="muted">{marketName(bet)}</span>}
                 <span className="muted">
-                  {done ? `Finished, placed ${when(bet.placedAt, now).toLowerCase()}` : practice ? 'Playing now, ends in a few seconds' : `Money back about ${when(bet.endsAt, now).toLowerCase()}`}
+                  {bet.closed ? `Last bet refused, closed off ${when(bet.placedAt, now).toLowerCase()}` : done ? `Finished, placed ${when(bet.placedAt, now).toLowerCase()}` : practice ? 'Playing now, ends in a few seconds' : `Money back about ${when(bet.endsAt, now).toLowerCase()}`}
                 </span>
               </span>
-              <strong className={done ? 'won' : ''}>+{euro(bet.profit)}</strong>
+              <strong className={done && bet.profit > 0 ? 'won' : ''}>
+                {bet.profit > 0 && '+'}
+                {euro(bet.profit)}
+              </strong>
             </summary>
             <ul className="legs">
               {bet.legs.map((leg) => (
@@ -47,7 +50,7 @@ export default function Bets({ state, money, now, practice }) {
               ))}
             </ul>
             <p className="muted">
-              {euro(bet.risk)} put in at {clock(bet.placedAt)}
+              {bet.closed ? `Cancelled out at ${clock(bet.placedAt)}` : `${euro(bet.risk)} put in at ${clock(bet.placedAt)}`}
             </p>
           </details>
         )

@@ -213,6 +213,24 @@ export default function Settings({ state, change, onPatch }) {
           onCommit={(v) => change({ startingMoney: Math.round(v * 100) })}
         />
         <NumberField
+          id="max-bet"
+          label="Most on one bet, both sides together (€)"
+          value={state.maxBet / 100}
+          min={4}
+          max={10000}
+          step={1}
+          onCommit={(v) => change({ maxBet: Math.round(v * 100) })}
+        />
+        <NumberField
+          id="stop-at"
+          label="Never be more than this down (€)"
+          value={state.stopAt / 100}
+          min={2}
+          max={10000}
+          step={1}
+          onCommit={(v) => change({ stopAt: Math.round(v * 100) })}
+        />
+        <NumberField
           id="min-stake"
           label="Smallest bet allowed (€)"
           value={state.minStake / 100}
@@ -237,8 +255,9 @@ export default function Settings({ state, change, onPatch }) {
 
       <More title="Before you use real money">
         <p>
-          The profit is only locked in if every bet goes through. If one does and the other price moves, you're left
-          with a normal bet that can lose. You'd also need money sitting in each exchange beforehand.
+          The profit is only locked in once every bet goes through. If one is refused, Arby closes off the others for a
+          small loss. If that fails too, you're left with a normal bet that can lose its whole stake. A site can also
+          cancel a bet later if its price was a mistake. You'd need money sitting in each exchange beforehand.
         </p>
       </More>
 
