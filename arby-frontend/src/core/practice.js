@@ -69,6 +69,17 @@ export function practiceWeek(now) {
 export const practicePrices = (round, now) =>
   GAMES.map((game, index) => toEvent(game, index, round, now))
 
+// Prices that have moved a long way, for practising a bet that goes wrong.
+const BAD_MOVE = 1.25
+export const practiceBadMove = (event) => ({
+  ...event,
+  exchanges: event.exchanges.map((x) => {
+    const moved = (side, by) =>
+      Object.fromEntries(Object.entries(side).map(([o, q]) => [o, { ...q, odds: Math.max(1.01, q.odds * by) }]))
+    return { ...x, back: moved(x.back, 1 / BAD_MOVE), lay: moved(x.lay, BAD_MOVE) }
+  }),
+})
+
 export function practiceRecheck(event, now) {
   const [, round, index] = event.id.split('-')
   return { ...toEvent(GAMES[index], Number(index), round, now, true), start: event.start }

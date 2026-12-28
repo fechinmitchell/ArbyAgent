@@ -8,6 +8,7 @@ export default function Leg({ leg }) {
     <li>
       <div>
         <strong>
+          {leg.closes && 'Close-off: '}
           {back ? 'Bet on' : 'Bet against'} {name}
         </strong>
         <span>

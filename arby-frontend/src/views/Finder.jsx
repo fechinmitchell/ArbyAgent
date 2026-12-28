@@ -7,8 +7,8 @@ import Leg from './Leg.jsx'
 const count = (n, one) => `${n.toLocaleString()} ${n === 1 ? one : `${one}s`}`
 const gameCount = (n) => `${n} ${n === 1 ? 'game' : 'games'}`
 
-function Slip({ arb, now, busy, onYes, onNo }) {
-  const { event, legs, risk, profit, margin } = arb
+function Slip({ arb, now, busy, practice, onYes, onNo }) {
+  const { event, legs, risk, profit, margin, exposed } = arb
   return (
     <article className="slip">
       <p className="muted">
@@ -32,20 +32,36 @@ function Slip({ arb, now, busy, onYes, onNo }) {
         <span>You get back {euro(risk + profit)} or more</span>
       </p>
       {arb.limitedBySize && <p className="muted">Stakes are smaller because that's all the exchange has at this price.</p>}
-      {!arb.sizeKnown && <p className="muted">The feed didn't say how much you can bet at these prices.</p>}
+      <p className="muted">
+        Placed in this order. If a later one is refused, Arby closes off the rest. If even that fails, the most you could
+        lose is {euro(exposed)}.
+      </p>
       <div className="choice">
         <button className="quiet" disabled={busy} onClick={onNo}>
           No thanks
         </button>
         <button className="go" disabled={busy} onClick={onYes}>
-          {busy ? 'Checking price…' : 'Yes, place it'}
+          {busy ? 'Checking…' : 'Yes, place it'}
         </button>
       </div>
+      {!practice && <p className="muted">Yes uses 1 credit to check the prices again.</p>}
     </article>
   )
 }
 
-function Nothing({ found, events, money, now, minStake }) {
+function Stopped({ down, stopAt }) {
+  return (
+    <>
+      <h2>Arby has stopped</h2>
+      <p>
+        You're {euro(down)} down. Another bet could take you past {euro(stopAt)}, so it won't place any more. To carry on,
+        clear your results in Settings.
+      </p>
+    </>
+  )
+}
+
+function Nothing({ found, unsafe, events, money, now, minStake }) {
   if (money.free < 2 * minStake && money.nextFree)
     return (
       <>
@@ -74,13 +90,14 @@ function Nothing({ found, events, money, now, minStake }) {
           minimum bets.
         </p>
       )}
+      {unsafe > 0 && <p>{gameCount(unsafe)} would profit, but didn't pass the safety checks.</p>}
       {suspicious > 0 && <p>{gameCount(suspicious)} left out because the prices looked wrong.</p>}
     </>
   )
 }
 
 export default function Finder(props) {
-  const { state, practice, money, now, scan, found, current, left, busy, notice } = props
+  const { state, practice, money, now, scan, found, current, left, busy, notice, stopped, failing } = props
   const needsKey = !practice && !state.oddsKey
   const needsLeague = !practice && !state.autoLeagues && state.leagues.length === 0
   return (
@@ -90,6 +107,15 @@ export default function Finder(props) {
           Practice: made-up teams and prices.{' '}
           <button onClick={props.onSettings}>Use real prices</button>
         </p>
+      )}
+      {practice && current && (
+        <div className="chips on-ground" role="group" aria-label="What happens in practice">
+          {[[false, 'Bets go through'], [true, 'Last bet refused']].map(([value, label]) => (
+            <button key={label} aria-pressed={failing === value} onClick={() => props.onFailing(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
       )}
 
       <div aria-live="polite">
@@ -102,14 +128,16 @@ export default function Finder(props) {
       </div>
 
       {current && (
-        <Slip arb={current} now={now} busy={Boolean(busy)} onYes={props.onYes} onNo={props.onNo} />
+        <Slip arb={current} {...{ now, practice }} busy={Boolean(busy)} onYes={props.onYes} onNo={props.onNo} />
       )}
       {current && left > 1 && <p className="aside">{left - 1} more after this</p>}
 
       {!current && (
         <section className="hero">
-          {scan ? (
-            <Nothing {...{ found, money, now }} events={scan.events} minStake={state.minStake} />
+          {stopped ? (
+            <Stopped down={-(money.profit + money.toCome)} stopAt={state.stopAt} />
+          ) : scan ? (
+            <Nothing {...{ found, money, now }} unsafe={props.unsafe} events={scan.events} minStake={state.minStake} />
           ) : (
             <>
               <h2>Same game, different prices</h2>
@@ -120,16 +148,16 @@ export default function Finder(props) {
               </p>
             </>
           )}
-          {needsKey || needsLeague ? (
+          {stopped || needsKey || needsLeague ? (
             <button className="go" onClick={props.onSettings}>
-              {needsKey ? 'Add your odds key' : 'Pick a league'}
+              {stopped ? 'Open Settings' : needsKey ? 'Add your odds key' : 'Pick a league'}
             </button>
           ) : (
             <button className="go" disabled={Boolean(busy)} onClick={props.onScan}>
               {busy ? 'Checking prices…' : scan ? 'Check again' : 'Find me a bet'}
             </button>
           )}
-          {!practice && !needsKey && (
+          {!practice && !needsKey && !stopped && (
             <p className="aside">
               Uses up to {checkCost(state)} {checkCost(state) === 1 ? 'credit' : 'credits'}
               {state.creditsLeft != null && `, ${state.creditsLeft} left this month`}

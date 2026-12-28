@@ -13,6 +13,9 @@ export const defaults = () => ({
   creditsLeft: null,
   startingMoney: 1000,
   minStake: 200,
+  // The most on one bet, both sides together, and the most you can be down.
+  maxBet: 1000,
+  stopAt: 500,
   commissions: Object.fromEntries(Object.entries(EXCHANGES).map(([k, x]) => [k, x.commission])),
   autoLeagues: true,
   leagues: DEFAULT_LEAGUES,
@@ -109,6 +112,14 @@ export function placeBet(state, arb, now) {
     placedAt: now,
   }
   return withBook(state, { bets: [bet, ...bets] })
+}
+
+// The first bet was accepted and a later one wasn't, so it was closed off.
+// The result is known at once and nothing stays tied up.
+export function placeClosed(state, { event }, { legs, profit }, now) {
+  const { id, home, away, league, sport, start } = event
+  const bet = { id, home, away, league, sport, start, endsAt: now, legs, risk: Math.max(0, -profit), profit, placedAt: now, closed: true }
+  return withBook(state, { bets: [bet, ...state.books[state.mode].bets] })
 }
 
 export const resetBook = (state) => withBook(state, emptyBook())
