@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fromCsv, toCsv } from '../core/csv.js'
-import { everyJob } from '../core/coverage.js'
+import { everyJob, failureNotice } from '../core/coverage.js'
 import { busiestLeagues, DEFAULT_LEAGUES } from '../core/feed.js'
 import { downloadPast, pastCost } from '../core/history.js'
 import { marketName } from '../core/market.js'
@@ -23,7 +23,7 @@ const CHOICES = {
 const PLANS = {
   all: {
     name: 'Every one found',
-    about: 'Every game with an arb, once each. It ignores your money and daily limit, so you could not have done all of these.',
+    about: 'Every bet with an arb, once each. It ignores your limits, and some need more than your usual stake to meet the smallest bet allowed.',
   },
   realistic: {
     name: 'Realistic',
@@ -84,7 +84,7 @@ function Kinds({ kinds }) {
             </div>
             <div className="amount">
               <strong>{count(arbs, 'arb')}</strong>
-              {arbs > 0 && <span>best {percent(best)}</span>}
+              {Number.isFinite(best) && <span>{best > 0 ? `best ${percent(best)}` : `closest lost ${percent(-best)}`}</span>}
             </div>
           </li>
         ))}
@@ -184,6 +184,13 @@ function Results({ result, now, example, using, onUsing, children }) {
             {unknown > 0 && `${count(unknown, 'bet')} had no later check to compare.`}
           </p>
         )}
+        {result.games > 0 && (
+          <p className="muted">
+            {count(result.gamesCompared, 'game')} had prices at two or more of these sites to compare.
+            {result.stale > 0 && ` ${count(result.stale, 'bet')} left out because the prices were over 3 minutes old.`}
+            {result.suspicious > 0 && ` ${count(result.suspicious, 'bet')} left out because the prices looked wrong.`}
+          </p>
+        )}
         {result.games > 0 && !result.anyLay && (
           <p className="muted">These prices had no "bet against" odds, so only some kinds of arb could be found.</p>
         )}
@@ -280,7 +287,8 @@ export default function Simulate({ state, now, onCheck, onSim, onCredits, onAddK
     try {
       const prices = await onCheck(jobs)
       setChecks(await addChecks([{ at: Date.now(), events: prices.events }]))
-      if (prices.leaguesFailed) setError(`${count(prices.leaguesFailed, 'league')} couldn't be checked this time.`)
+      const failure = failureNotice(prices.failed)
+      if (failure) setError(`${failure.title} ${failure.body}`)
     } catch (e) {
       setError(e.message)
     } finally {

@@ -55,10 +55,32 @@ export class FeedError extends Error {}
 
 const isoSeconds = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z')
 
+// The feed refuses more than 30 requests a second, and looking up what's on
+// takes one for each league.
+export const pacing = { gapMs: 60, retryMs: 2000 }
+let nextStart = 0
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function paced(send) {
+  const start = Math.max(Date.now(), nextStart)
+  nextStart = start + pacing.gapMs
+  if (start > Date.now()) await wait(start - Date.now())
+  return send()
+}
+
+// One more try after a pause, if the feed was busy or the connection dropped.
+async function patiently(send) {
+  const response = await paced(send).catch(() => null)
+  if (response && response.status !== 429 && response.status < 500) return response
+  await wait(pacing.retryMs)
+  return paced(send)
+}
+
 export async function get(path, params, fetcher) {
   let response
   try {
-    response = await fetcher(`${BASE}${path}?${new URLSearchParams(params)}`)
+    response = await patiently(() => fetcher(`${BASE}${path}?${new URLSearchParams(params)}`))
   } catch {
     throw new FeedError("Couldn't reach the price feed. Check your connection and try again.")
   }
@@ -230,7 +252,8 @@ export async function busiestLeagues({ key, now = Date.now(), count = DEFAULT_LE
 }
 
 // Each job is one league and one kind of bet, and costs one credit if there
-// are games. `empty` lists the jobs that had games but no prices.
+// are games. `empty` lists the jobs that had games but no prices, and `failed`
+// the leagues that couldn't be read, as { league, reason }.
 export async function fetchPrices({ key, jobs, now = Date.now(), fetcher = fetch }) {
   const window = {
     commenceTimeFrom: isoSeconds(now),
@@ -244,14 +267,16 @@ export async function fetchPrices({ key, jobs, now = Date.now(), fetcher = fetch
     return { events, creditsLeft, empty: wanted.filter((job) => !priced.has(job.market)) }
   })
   const ok = answers.filter((a) => a.value).map((a) => a.value)
-  const failed = answers.filter((a) => a.error)
-  if (failed.length && !ok.length) throw failed[0].error
+  const failed = [...byLeague.keys()].flatMap((league, i) =>
+    answers[i].error ? [{ league, reason: answers[i].error.message }] : [],
+  )
+  if (failed.length && !ok.length) throw answers[0].error
   const credits = ok.map((r) => r.creditsLeft).filter((c) => c != null)
   return {
     events: ok.flatMap((r) => r.events),
     empty: ok.flatMap((r) => r.empty),
     creditsLeft: credits.length ? Math.min(...credits) : null,
-    leaguesFailed: failed.length,
+    failed,
   }
 }
 

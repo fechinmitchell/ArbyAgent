@@ -44,14 +44,14 @@ export async function runCheck(request, { env, store, push, fetcher = fetch, now
     const key = env.ODDS_API_KEY
     const turns = JSON.parse((await store.read(TURNS)) ?? '{}')
     const { jobs, second } = await jobsToCheck({ store, key, now, fetcher, turns })
-    const { events, empty, leaguesFailed } = await fetchPrices({ key, jobs, now, fetcher })
+    const { events, empty, failed } = await fetchPrices({ key, jobs, now, fetcher })
     await store.save(`${FOLDER}${now}.json`, JSON.stringify({ at: now, jobs, second, events }))
-    await store.replace(TURNS, JSON.stringify(markChecked(turns, jobs, empty, now)))
+    await store.replace(TURNS, JSON.stringify(markChecked(turns, jobs, { empty, failed }, now)))
     const alerted = await sendAlerts({ store, push, events, now }).catch((error) => {
       console.error('Alerts failed:', error.message)
       return 0
     })
-    return json({ saved: events.length, leaguesFailed, alerted })
+    return json({ saved: events.length, leaguesFailed: failed.length, alerted })
   } catch (error) {
     console.error('Automatic check failed:', error.message)
     return json({ error: 'The check failed.' }, 502)
