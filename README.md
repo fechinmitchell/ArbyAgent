@@ -85,6 +85,16 @@ Every real check is saved on the device with all its prices, for 180 days. **My 
 file and load one back in. The Odds API's terms allow keeping the data but not republishing it, so don't commit these
 files to this public repository.
 
+### Test script
+
+`npm run try -- prices.csv` replays downloaded checks from the command line, for free. It lists any arbs, the stake each
+needs, what was left out and the closest misses. It also works every bet out a second way, and says if Arby's answer
+differs.
+
+With an odds key in `ODDS_API_KEY`, `npm run try -- --live` says what fresh prices would cost, and adding `--spend 14`
+gets them for 14 credits at most. A run never spends more than 40 credits and always leaves 100. Fresh prices are saved
+outside this repository. The script never prints the key.
+
 ### Automatic checks
 
 These are off until the Vercel project has all three of these. Then redeploy.
