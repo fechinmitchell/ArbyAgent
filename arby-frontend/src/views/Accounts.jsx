@@ -5,17 +5,17 @@ const SITES = {
   betfair: {
     signUp: 'https://register.betfair.com',
     signIn: 'https://www.betfair.com/exchange/plus/',
-    ireland: 'Irish betting guides list it for Irish customers.',
+    ireland: 'Licensed in Ireland, and its terms cover Irish customers.',
   },
   smarkets: {
     signUp: 'https://smarkets.com/signup',
     signIn: 'https://smarkets.com',
-    ireland: 'Takes Irish customers. Its terms have a section for the Republic of Ireland.',
+    ireland: 'Licensed in Ireland, and its terms cover Irish customers.',
   },
   matchbook: {
     signUp: 'https://www.matchbook.com',
     signIn: 'https://www.matchbook.com',
-    ireland: "Reported to take Irish customers, but that isn't confirmed on its own site. Check before you pay in.",
+    ireland: "Listed as licensed in Ireland since October 2026. Its own terms couldn't be read, so check before you pay in.",
   },
 }
 

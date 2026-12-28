@@ -72,9 +72,9 @@ export default function App() {
   }
 
   // Checks whatever is next in turn, and remembers that it was checked.
-  async function checkPrices(settings, jobs) {
+  async function checkPrices(settings, jobs, allSites = false) {
     const wanted = jobs ?? (await chooseJobs(settings))
-    const result = await fetchPrices({ key: settings.oddsKey, jobs: wanted })
+    const result = await fetchPrices({ key: settings.oddsKey, jobs: wanted, allSites })
     setState((s) => ({
       ...s,
       checked: markChecked(s.checked, wanted, result, Date.now()),
@@ -192,7 +192,8 @@ export default function App() {
         {tab === 'simulate' && (
           <Simulate
             {...{ state, now }}
-            onCheck={(jobs) => checkPrices(state, jobs)}
+            onCheck={(jobs) => checkPrices(state, jobs, state.allSites)}
+            onAllSites={(allSites) => setState((s) => ({ ...s, allSites }))}
             onSim={(patch) => setState((s) => ({ ...s, sim: { ...s.sim, ...patch } }))}
             onCredits={(creditsLeft) =>
               creditsLeft != null && setState((s) => ({ ...s, creditsLeft }))

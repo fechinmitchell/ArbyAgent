@@ -3,7 +3,7 @@ import { marketsFor, sportName } from './rules.js'
 
 // Working out what there is to check, and taking turns so that a free key
 // gets round every sport. A job is one league and one kind of bet, and costs
-// one credit.
+// one credit, or two with every site.
 
 export const JOBS_PER_CHECK = 3
 const EMPTY_WAIT_MS = 30 * 24 * 3600_000

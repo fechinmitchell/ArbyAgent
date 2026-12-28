@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fromCsv, toCsv } from '../core/csv.js'
-import { everyJob, failureNotice } from '../core/coverage.js'
-import { busiestLeagues, DEFAULT_LEAGUES } from '../core/feed.js'
+import { checkCost, everyJob, failureNotice } from '../core/coverage.js'
+import { busiestLeagues, creditsEach, DEFAULT_LEAGUES, siteCount } from '../core/feed.js'
 import { downloadPast, pastCost } from '../core/history.js'
 import { marketName } from '../core/market.js'
 import { practiceWeek } from '../core/practice.js'
@@ -100,7 +100,7 @@ function Kinds({ kinds }) {
 }
 
 // Checks every sport in one go, after saying what it costs.
-function Everything({ oddsKey, creditsLeft, busy, onRun }) {
+function Everything({ oddsKey, creditsLeft, each, busy, onRun }) {
   const [jobs, setJobs] = useState(null)
   const [status, setStatus] = useState(null)
   async function look() {
@@ -119,18 +119,21 @@ function Everything({ oddsKey, creditsLeft, busy, onRun }) {
       </button>
     )
   const winners = jobs.filter((job) => job.market === 'h2h')
-  const option = (label, list) => (
-    <button
-      className="quiet on-ground"
-      disabled={busy || !list.length || (creditsLeft != null && creditsLeft < list.length)}
-      onClick={() => {
-        setJobs(null)
-        onRun(list)
-      }}
-    >
-      {label}: up to {count(list.length, 'credit')}
-    </button>
-  )
+  const option = (label, list) => {
+    const cost = list.length * each
+    return (
+      <button
+        className="quiet on-ground"
+        disabled={busy || !list.length || (creditsLeft != null && creditsLeft < cost)}
+        onClick={() => {
+          setJobs(null)
+          onRun(list)
+        }}
+      >
+        {label}: up to {count(cost, 'credit')}
+      </button>
+    )
+  }
   return (
     <>
       <p className="aside">
@@ -229,7 +232,7 @@ function Results({ result, now, example, using, onUsing, children }) {
   )
 }
 
-export default function Simulate({ state, now, onCheck, onSim, onCredits, onAddKey }) {
+export default function Simulate({ state, now, onCheck, onAllSites, onSim, onCredits, onAddKey }) {
   const [source, setSource] = useState('today')
   const [using, setUsing] = useState('exchanges')
   const [days, setDays] = useState(7)
@@ -335,6 +338,8 @@ export default function Simulate({ state, now, onCheck, onSim, onCredits, onAddK
   }
 
   const ready = oddsKey && (state.autoLeagues || leagues.length > 0)
+  const each = creditsEach(state.allSites)
+  const checkUses = checkCost(state) * each
   const cost = pastCost(days, state.autoLeagues ? DEFAULT_LEAGUES.length : leagues.length, now)
   const intro = {
     today: "What you'd have made today. Each check takes real prices as they are now and adds them to the day.",
@@ -373,10 +378,17 @@ export default function Simulate({ state, now, onCheck, onSim, onCredits, onAddK
         )}
         {source === 'today' && ready && (
           <>
+            <Chips
+              label="How many sites to check"
+              options={[[false, `${siteCount(false)} sites`], [true, `All ${siteCount(true)}, double credits`]]}
+              value={state.allSites}
+              onPick={onAllSites}
+            />
             <button className="go" disabled={busy} onClick={() => checkNow()}>
               {busy ? 'Checking prices…' : 'Check prices now'}
             </button>
-            <Everything {...{ oddsKey, busy }} creditsLeft={state.creditsLeft} onRun={checkNow} />
+            <p className="aside">Uses up to {count(checkUses, 'credit')}</p>
+            <Everything {...{ oddsKey, busy, each }} creditsLeft={state.creditsLeft} onRun={checkNow} />
           </>
         )}
         {source === 'checks' && (

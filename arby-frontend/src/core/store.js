@@ -17,6 +17,8 @@ export const defaults = () => ({
   autoLeagues: true,
   leagues: DEFAULT_LEAGUES,
   allKinds: false,
+  // Only for checks made in Simulate, the one place bookmakers are used.
+  allSites: false,
   checked: {},
   alerts: false,
   sim: { money: 1000, perBet: 1000, betsPerDay: 5 },

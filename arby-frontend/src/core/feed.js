@@ -5,7 +5,9 @@ import { feedMarket, gameOf, outcomesOf } from './market.js'
 // from the browser, so the user's key stays on their own device.
 
 const BASE = 'https://api.the-odds-api.com/v4'
-// The feed's names for the sites we compare. Up to ten cost the same as one.
+// The feed's names for the sites we compare. It charges for them in tens, so
+// the first ten cost the same as one and the rest double it.
+const SITES_PER_CREDIT = 10
 const SITES = {
   betfair_ex_eu: 'betfair',
   matchbook: 'matchbook',
@@ -17,7 +19,17 @@ const SITES = {
   betway: 'betway',
   unibet_uk: 'unibet',
   sport888: 'sport888',
+  betfair_sb_uk: 'betfairsportsbook',
+  skybet: 'skybet',
+  betvictor: 'betvictor',
+  coral: 'coral',
+  livescorebet: 'livescorebet',
 }
+const siteKeys = (allSites) => Object.keys(SITES).slice(0, allSites ? undefined : SITES_PER_CREDIT)
+export const siteCount = (allSites) => siteKeys(allSites).length
+// What one league and one kind of bet costs.
+export const creditsEach = (allSites) => Math.ceil(siteCount(allSites) / SITES_PER_CREDIT)
+
 export const LOOKAHEAD_MS = 3 * 24 * 3600_000
 
 // Names for the leagues we'd rather call something other than the feed does.
@@ -220,16 +232,16 @@ export async function checkKey(key, fetcher = fetch) {
   await get('/sports/', { apiKey: key }, fetcher)
 }
 
-const oddsParams = (key, markets = 'h2h') => ({
+const oddsParams = (key, markets = 'h2h', allSites = false) => ({
   apiKey: key,
-  bookmakers: Object.keys(SITES).join(),
+  bookmakers: siteKeys(allSites).join(),
   markets,
   oddsFormat: 'decimal',
   includeBetLimits: 'true',
 })
 
-async function odds(key, league, markets, extra, fetcher) {
-  const params = { ...oddsParams(key, markets), ...extra }
+async function odds(key, league, markets, extra, fetcher, allSites) {
+  const params = { ...oddsParams(key, markets, allSites), ...extra }
   const { body, creditsLeft } = await get(`/sports/${league}/odds/`, params, fetcher)
   return { events: parseAll(body), creditsLeft }
 }
@@ -251,10 +263,10 @@ export async function busiestLeagues({ key, now = Date.now(), count = DEFAULT_LE
     .map((a) => a.id)
 }
 
-// Each job is one league and one kind of bet, and costs one credit if there
+// Each job is one league and one kind of bet, and costs `creditsEach` if there
 // are games. `empty` lists the jobs that had games but no prices, and `failed`
 // the leagues that couldn't be read, as { league, reason }.
-export async function fetchPrices({ key, jobs, now = Date.now(), fetcher = fetch }) {
+export async function fetchPrices({ key, jobs, allSites = false, now = Date.now(), fetcher = fetch }) {
   const window = {
     commenceTimeFrom: isoSeconds(now),
     commenceTimeTo: isoSeconds(now + LOOKAHEAD_MS),
@@ -262,7 +274,7 @@ export async function fetchPrices({ key, jobs, now = Date.now(), fetcher = fetch
   const byLeague = Map.groupBy(jobs, (job) => job.league)
   const answers = await pool([...byLeague], async ([league, wanted]) => {
     const markets = wanted.map((job) => job.market)
-    const { events, creditsLeft } = await odds(key, league, markets.join(), window, fetcher)
+    const { events, creditsLeft } = await odds(key, league, markets.join(), window, fetcher, allSites)
     const priced = new Set(events.filter((e) => e.exchanges.length).map(feedMarket))
     return { events, creditsLeft, empty: wanted.filter((job) => !priced.has(job.market)) }
   })
