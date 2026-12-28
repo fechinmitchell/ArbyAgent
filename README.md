@@ -76,6 +76,14 @@ uses up to 372 of the 500 free credits a month. On a bigger Odds API plan they c
 up to three quarters of the plan's credits a month. Pairs an hour apart look at the same leagues, to show whether an arb was still there. The app picks
 them up when you open Simulate.
 
+### What a stranger can do
+
+The page is public, but it holds no keys. A visitor gets their own empty copy and would need their own odds key, so they
+can't spend your credits. The saved prices and phone alerts need your odds key, and starting a check needs `CRON_SECRET`.
+Both are refused if `CRON_SECRET` is under 16 characters or if `ODDS_API_KEY` is the old one from this repository's
+history. The site asks search engines not to list it, and only lets the page talk to itself, The Odds API and the font it
+uses.
+
 ### Phone alerts
 
 Once automatic checks are on, **Settings > Phone alerts** sends a message when one finds an exchange arb. Nothing extra

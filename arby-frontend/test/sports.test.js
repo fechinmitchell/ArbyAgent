@@ -166,8 +166,8 @@ describe('what there is to check', () => {
     const paidFor = async (credits) => {
       const store = { list: async () => [], read: async () => null, save: async () => {}, replace: async () => {} }
       const { fetcher, paid } = feed(leagues, credits)
-      const request = new Request('https://x.test', { headers: { authorization: 'Bearer c' } })
-      await runCheck(request, { env: { CRON_SECRET: 'c', ODDS_API_KEY: 'k' }, store, fetcher, now: NOW })
+      const request = new Request('https://x.test', { headers: { authorization: 'Bearer cron-secret-of-enough-length' } })
+      await runCheck(request, { env: { CRON_SECRET: 'cron-secret-of-enough-length', ODDS_API_KEY: 'k' }, store, fetcher, now: NOW })
       return paid.length
     }
     expect(await paidFor({ remaining: 400, used: 100 })).toBe(3)

@@ -130,7 +130,7 @@ describe('choosing leagues', () => {
 })
 
 describe('phone alerts', () => {
-  const env = { ODDS_API_KEY: 'odds', CRON_SECRET: 'cron' }
+  const env = { ODDS_API_KEY: 'odds', CRON_SECRET: 'cron-secret-of-enough-length' }
   const fakeStore = () => {
     const files = new Map()
     return {
@@ -160,7 +160,7 @@ describe('phone alerts', () => {
       { env, ...tools },
     )
   const cron = (tools, now = NOW) =>
-    runCheck(new Request('https://x.test/api/check', { headers: { authorization: 'Bearer cron' } }), { env, now, ...tools })
+    runCheck(new Request('https://x.test/api/check', { headers: { authorization: 'Bearer cron-secret-of-enough-length' } }), { env, now, ...tools })
   const h2h = (key, home, draw, away) => ({
     key, last_update: iso(NOW),
     markets: [{ key: 'h2h', last_update: iso(NOW), outcomes: [['Home', home], ['Draw', draw], ['Away', away]].map(([name, price]) => ({ name, price })) }],
