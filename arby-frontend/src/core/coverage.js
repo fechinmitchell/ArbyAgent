@@ -58,10 +58,12 @@ export function nextJobs(jobs, checked, count = JOBS_PER_CHECK) {
     .map(({ league, market }) => ({ league, market }))
 }
 
-// Remembers when each was checked. One that had no prices waits a month.
-export function markChecked(checked, jobs, empty, now) {
+// Remembers when each was checked. One that had no prices waits a month, and
+// one that failed keeps its place in the queue.
+export function markChecked(checked, jobs, { empty, failed }, now) {
   const none = new Set(empty.map(idOf))
-  const added = jobs.map((job) => [idOf(job), now + (none.has(idOf(job)) ? EMPTY_WAIT_MS : 0)])
+  const missed = new Set(failed.map((f) => f.league))
+  const added = jobs.filter((job) => !missed.has(job.league)).map((job) => [idOf(job), now + (none.has(idOf(job)) ? EMPTY_WAIT_MS : 0)])
   return { ...checked, ...Object.fromEntries(added) }
 }
 
@@ -71,4 +73,14 @@ export const checkCost = ({ autoLeagues, leagues, allKinds }) =>
 export async function chooseJobs({ autoLeagues, leagues, allKinds, oddsKey, checked }, options) {
   if (!autoLeagues) return jobsFor(leagues, allKinds)
   return nextJobs((await everyJob({ key: oddsKey, ...options })).jobs, checked)
+}
+
+// What to tell someone when some leagues couldn't be read, or null.
+export function failureNotice(failed) {
+  if (!failed.length) return null
+  const names = failed.map(({ league }) => LEAGUES[league] ?? league.replace(/^[a-z]+_/, '').replaceAll('_', ' '))
+  return {
+    title: names.length > 3 ? `${names.length} leagues couldn't be checked.` : `Couldn't check ${names.join(', ')}.`,
+    body: `${failed[0].reason} Everything else was checked.`,
+  }
 }

@@ -111,13 +111,13 @@ describe('taking turns', () => {
     for (let i = 0; i < 2; i++) {
       const next = nextJobs(jobs, checked)
       seen.push(...names(next))
-      checked = markChecked(checked, next, [], NOW + i)
+      checked = markChecked(checked, next, { empty: [], failed: [] }, NOW + i)
     }
     expect(new Set(seen).size).toBe(jobs.length)
   })
 
   it('leaves something that had no prices until last', () => {
-    const checked = markChecked({}, jobs, [jobs[0]], NOW)
+    const checked = markChecked({}, jobs, { empty: [jobs[0]], failed: [] }, NOW)
     expect(names(nextJobs(jobs, checked, 5)).at(-1)).toBe('soccer_epl/h2h')
   })
 

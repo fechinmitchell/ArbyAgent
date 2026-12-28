@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { findArbs, recheck } from './core/arb.js'
 import { updateAlerts } from './core/alerts.js'
-import { chooseJobs, markChecked } from './core/coverage.js'
+import { chooseJobs, failureNotice, markChecked } from './core/coverage.js'
 import { fetchEvent, fetchPrices } from './core/feed.js'
 import { practicePrices, practiceRecheck } from './core/practice.js'
 import { addChecks } from './core/records.js'
@@ -77,7 +77,7 @@ export default function App() {
     const result = await fetchPrices({ key: settings.oddsKey, jobs: wanted })
     setState((s) => ({
       ...s,
-      checked: markChecked(s.checked, wanted, result.empty, Date.now()),
+      checked: markChecked(s.checked, wanted, result, Date.now()),
       creditsLeft: result.creditsLeft ?? s.creditsLeft,
     }))
     return result
@@ -91,7 +91,7 @@ export default function App() {
     try {
       const round = state.round + 1
       const result = practice
-        ? { events: practicePrices(round, Date.now()), creditsLeft: state.creditsLeft, leaguesFailed: 0 }
+        ? { events: practicePrices(round, Date.now()), creditsLeft: state.creditsLeft, failed: [] }
         : await checkPrices(state)
       if (mine !== session.current) return
       const at = Date.now()
@@ -104,8 +104,8 @@ export default function App() {
         const options = { ...optionsFor(next, at), budget: next.startingMoney }
         return addSpotted(next, findArbs(result.events, options).arbs, at)
       })
-      if (result.leaguesFailed)
-        setNotice({ tone: 'bad', title: `${result.leaguesFailed} of your leagues couldn't be checked this time.` })
+      const failure = failureNotice(result.failed)
+      if (failure) setNotice({ tone: 'bad', ...failure })
     } catch (error) {
       if (mine === session.current) setNotice({ tone: 'bad', title: error.message })
     } finally {

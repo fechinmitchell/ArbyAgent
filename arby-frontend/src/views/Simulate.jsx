@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fromCsv, toCsv } from '../core/csv.js'
-import { everyJob } from '../core/coverage.js'
+import { everyJob, failureNotice } from '../core/coverage.js'
 import { busiestLeagues, DEFAULT_LEAGUES } from '../core/feed.js'
 import { downloadPast, pastCost } from '../core/history.js'
 import { marketName } from '../core/market.js'
@@ -280,7 +280,8 @@ export default function Simulate({ state, now, onCheck, onSim, onCredits, onAddK
     try {
       const prices = await onCheck(jobs)
       setChecks(await addChecks([{ at: Date.now(), events: prices.events }]))
-      if (prices.leaguesFailed) setError(`${count(prices.leaguesFailed, 'league')} couldn't be checked this time.`)
+      const failure = failureNotice(prices.failed)
+      if (failure) setError(`${failure.title} ${failure.body}`)
     } catch (e) {
       setError(e.message)
     } finally {
